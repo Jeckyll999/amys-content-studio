@@ -1,0 +1,18 @@
+{
+  "id": "karaoke-pille",
+  "order": 2,
+  "name": "Karaoke-Pille",
+  "description": "Das gesprochene Wort bekommt einen farbigen, abgerundeten Hintergrund – typischer TikTok-Look.",
+  "font": {"id": "poppins"},
+  "caption": {
+    "size": 72, "uppercase": true, "color": "#FFFFFF", "active_color": "#FFFFFF", "active_bg": "#FF2D55",
+    "stroke_width": 0, "shadow": "0 6px 18px rgba(0,0,0,0.5)", "max_words": 3, "animation": "pop",
+    "active_scale": 1.04
+  },
+  "emphasis": {"color": "#FFE14D", "scale": 1.15},
+  "bullet": {
+    "look": "box", "bg": "#FF2D55", "color": "#FFFFFF", "accent": "#FFFFFF", "accent_text": "#FF2D55",
+    "animation": "pop"
+  },
+  "zoom": {"strength": 1.15}
+}

@@ -1,0 +1,18 @@
+{
+  "id": "caption-weight-shift",
+  "kind": "caption",
+  "name": "Gewichtswechsel",
+  "description": "Zwei Zeilen: die gerade gesprochene Zeile fett, die andere dünn; beim Zeilenwechsel tauschen sie weich das Gewicht. Ruhig und elegant.",
+  "source": "caption-weight-shift",
+  "license": "Apache License 2.0 (HyperFrames-Registry, © HeyGen / HyperFrames-Mitwirkende), nachgebaut",
+  "params": {"light": 300, "bold": 700, "transition": 0.1, "entry": 0.1, "entry_scale": 0.85},
+  "css": ".fx-br { flex-basis: 100%; height: 0; }",
+  "preset": {
+    "font": "montserrat",
+    "caption": {
+      "size": 76, "uppercase": false, "letter_spacing": -0.03, "line_height": 1.1, "word_gap": 0.2,
+      "color": "#FFFFFF", "active_color": "#FFFFFF", "active_bg": null, "inactive_opacity": 1.0,
+      "active_scale": 1.0, "stroke_width": 0, "shadow": "0 2px 10px rgba(0,0,0,0.45)", "max_words": 4
+    }
+  }
+}

@@ -1,0 +1,57 @@
+# Amys Content Studio
+
+Automatischer Videoschnitt für TikTok, Instagram Reels und YouTube Shorts – gesteuert von Claude Code.
+Du gibst ein Rohvideo (du sprichst in die Kamera), Claude schneidet Versprecher und Pausen heraus, setzt
+animierte Untertitel, Bullet Points, Zooms, B-Roll, Musik, Filter und Cinematic Effects. Im **Content Studio**
+(läuft im Browser) feilst du nach und renderst das fertige 9:16-Video. Alles läuft lokal und kostenlos.
+
+## Installation mit Claude Code
+
+Sag deinem Claude Code einfach:
+
+> Klone https://github.com/Jeckyll999/amys-content-studio nach `C:\Content Studio` und richte es ein.
+
+Claude lädt das Repo, führt `einrichten.ps1` aus und fragt nach, falls Python, Node.js oder ffmpeg fehlen.
+Danach Claude Code einmal neu starten – dann kennt es den Skill **video-schnitt**.
+
+Ohne Claude:
+
+```powershell
+git clone https://github.com/Jeckyll999/amys-content-studio "C:\Content Studio"
+cd "C:\Content Studio"
+powershell -ExecutionPolicy Bypass -File einrichten.ps1 -Installieren
+```
+
+(`-Installieren` holt fehlende Programme über winget.) Die erste Einrichtung dauert 10–20 Minuten
+(PyTorch und weitere Pakete, mehrere GB).
+
+## Voraussetzungen
+
+- Windows 10 oder 11, etwa 10 GB freier Speicher
+- Claude Code (Desktop-App oder Terminal)
+- Empfohlen: NVIDIA-Grafikkarte – ohne läuft alles auf dem Prozessor, nur langsamer
+
+## Benutzen
+
+- Rohvideo in `raw footage` legen und Claude sagen: **„Schneide mir das Video zu einem Reel.“**
+  Gern mit Wünschen („girly, rosa-beige“, „wie dieses Reel: <Link>“, „ohne Rückfragen“).
+- Content Studio öffnen: Doppelklick auf **`Content Studio starten.cmd`** → http://127.0.0.1:8765
+- Fertige Videos landen in `export`.
+- Für die B-Roll-Suche: kostenlosen Schlüssel von https://pixabay.com/api/docs/ in `.env` eintragen
+  (`PIXABAY_API_KEY=…`).
+
+Mehr in [ANLEITUNG.md](ANLEITUNG.md).
+
+## Enthaltene Fremdinhalte und Lizenzen
+
+Alle Medien sind kostenlos und kommerziell nutzbar; Quelle und Lizenz jeder Datei stehen in
+`assets/manifest.json`.
+
+- Schriften: Google Fonts, SIL Open Font License 1.1 (Lizenztext je Ordner in `assets/fonts`)
+- Gesichtserkennung YuNet (OpenCV Zoo), MIT – `assets/models/YUNET_LICENSE.txt`
+- Freistellung U²-Net (`u2net_human_seg`), Apache-2.0 – wird bei der Einrichtung geladen, `assets/models/U2NET_LICENSE.txt`
+- Untertitel-Bausteine aus HyperFrames (HeyGen), Apache-2.0 – `assets/hyperframes`
+- Soundeffekte und Musik von Openverse/Freesound, CC0; die Pixabay-Soundeffekte von HyperFrames kommen bei der
+  Einrichtung aus dem npm-Paket dazu
+- Gerendert wird mit [HyperFrames](https://www.npmjs.com/package/hyperframes); die Einrichtung schaltet dessen
+  Telemetrie ab.

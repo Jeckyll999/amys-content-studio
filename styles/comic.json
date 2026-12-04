@@ -1,0 +1,18 @@
+{
+  "id": "comic",
+  "order": 6,
+  "name": "Comic",
+  "description": "Gelbe Comic-Schrift mit dicker Kontur, das gesprochene Wort leuchtet weiß. Verspielt und laut.",
+  "font": {"id": "bangers"},
+  "caption": {
+    "size": 104, "uppercase": true, "color": "#FFE14D", "active_color": "#FFFFFF", "stroke_width": 11,
+    "stroke_color": "#000000", "shadow": "0 8px 0 rgba(0,0,0,0.85)", "letter_spacing": 0.03, "max_words": 2,
+    "animation": "pop", "active_scale": 1.08
+  },
+  "emphasis": {"color": "#FF4D4D", "scale": 1.25},
+  "bullet": {
+    "look": "box", "font": "bangers", "uppercase": true, "size": 72, "bg": "#FFE14D", "color": "#111111",
+    "accent": "#FF4D4D", "accent_text": "#FFFFFF", "animation": "pop"
+  },
+  "zoom": {"strength": 1.2, "speed": 0.08, "jumpcut": true}
+}

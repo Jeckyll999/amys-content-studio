@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Content Studio · Video-Pipeline</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/static/app.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">Content <em>Studio</em></div>
+    <label class="project-pick">
+      <span>Projekt</span>
+      <select id="projectSelect"></select>
+    </label>
+    <button id="newProjectBtn" class="btn ghost">+ Neues Projekt</button>
+    <div id="jobBox" class="job" hidden>
+      <div class="job-text"><strong id="jobTitle"></strong> <span id="jobStep"></span></div>
+      <div class="bar"><i id="jobBar"></i></div>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- Vorschau -->
+    <section class="stage">
+      <div class="phone" id="phone">
+        <iframe id="player" title="Vorschau" allow="autoplay"></iframe>
+        <div class="safe-guide" id="safeGuide" hidden>
+          <div class="safe-rect"></div>
+          <span>Sicherer Bereich (TikTok · Reels · Shorts)</span>
+        </div>
+        <div class="empty" id="emptyState" hidden>
+          <p>Noch kein Projekt geöffnet.</p>
+          <button class="btn primary" id="emptyNewBtn">Rohvideo auswählen</button>
+        </div>
+      </div>
+      <div class="transport">
+        <button id="playBtn" class="btn round" title="Abspielen / Pause (Leertaste)">▶</button>
+        <input type="range" id="scrub" min="0" max="1" step="0.01" value="0" />
+        <span id="timeLabel" class="time">0:00,0</span>
+      </div>
+      <label class="check small"><input type="checkbox" id="safeToggle" /> Sicheren Bereich einblenden</label>
+      <div id="cineBadge" class="cine-badge" hidden></div>
+
+      <div class="render-box">
+        <div class="row">
+          <select id="qualitySelect" title="Qualität">
+            <option value="draft">Entwurf (schnell)</option>
+            <option value="standard" selected>Standard</option>
+            <option value="high">Hoch</option>
+          </select>
+          <button id="renderBtn" class="btn primary">Video rendern</button>
+        </div>
+        <div id="renderResult" class="render-result"></div>
+      </div>
+    </section>
+
+    <!-- Einstellungen -->
+    <section class="panel">
+      <nav class="tabs" id="tabs">
+        <button data-tab="stil" class="active">Stil</button>
+        <button data-tab="ref">Referenz</button>
+        <button data-tab="schrift">Schrift</button>
+        <button data-tab="fein">Feinschliff</button>
+        <button data-tab="filter">Filter</button>
+        <button data-tab="cinema">Cinematic</button>
+        <button data-tab="hl">Hervorhebungen</button>
+        <button data-tab="ton">Ton</button>
+        <button data-tab="schnitt">Schnitt</button>
+      </nav>
+
+      <div class="tab active" id="tab-stil">
+        <p class="hint">Wähle eine Vorlage. Sie bringt Schrift, Farben und Animation mit – Feinschliff und Schriftwahl
+          setzt du danach.</p>
+        <div class="cards" id="styleCards"></div>
+      </div>
+
+      <div class="tab" id="tab-ref">
+        <p class="hint">Gib mir ein Video, dessen Look dir gefällt – als Link (TikTok, Instagram, YouTube Shorts) oder als
+          Datei. Ich messe Untertitel, Schrift, Farben, Schnitttempo, Zooms, B-Roll und Musik und mache daraus eine
+          Vorlage. Übernommen wird nur der Look, keine Inhalte des fremden Videos.</p>
+        <form id="refForm" class="ref-add" onsubmit="return false">
+          <input id="refUrl" type="url" placeholder="https://www.tiktok.com/@…/video/…" aria-label="Link zum Referenzvideo">
+          <button id="refFetch" class="btn primary" type="submit">Laden &amp; analysieren</button>
+        </form>
+        <details class="ref-file">
+          <summary>… oder eine Videodatei verwenden <small>(z. B. wenn Instagram den Download verweigert)</small></summary>
+          <form id="refFileForm" class="own-form" onsubmit="return false">
+            <input id="refFile" type="file" accept="video/*,.mp4,.mov,.webm,.mkv,.m4v">
+            <input id="refTitle" type="text" placeholder="Name, z. B. „Reel von @…“">
+            <button id="refUpload" class="btn" type="submit">Hochladen &amp; analysieren</button>
+          </form>
+        </details>
+        <div id="refList" class="ref-list"></div>
+        <div id="refDetail" class="ref-detail" hidden></div>
+      </div>
+
+      <div class="tab" id="tab-schrift">
+        <p class="hint">Alle Schriften sind kostenlos und kommerziell nutzbar und können Umlaute und ß.</p>
+        <div class="font-list" id="fontList"></div>
+      </div>
+
+      <div class="tab" id="tab-fein">
+        <p class="hint">Änderungen erscheinen sofort in der Vorschau. Geänderte Werte sind markiert.</p>
+        <form id="fineForm" class="fine" onsubmit="return false"></form>
+        <button id="resetFine" class="btn ghost">Alle Anpassungen zurücksetzen</button>
+
+        <h3 class="sec-title">Bildrahmen</h3>
+        <p class="hint">Zeigt dein Video als abgerundete Karte auf einer Farbe oder einem Hintergrundbild statt im Vollbild –
+          Untertitel und Bullet Points liegen darüber, Vollbild-B-Roll erscheint in der Karte. Der Ausschnitt folgt dem Gesicht.</p>
+        <form id="look-frame" class="fine" onsubmit="return false"></form>
+        <h4 class="sub-title">Hintergründe</h4>
+        <p class="hint">Bild anklicken = hinter die Karte legen (schaltet die Karten-Optik ein), nochmal klicken = nur Farbe.</p>
+        <div id="bgGrid" class="bg-grid"></div>
+        <details class="lib-add">
+          <summary>Hintergrund vom PC hinzufügen <small>(jpg, png, webp – wird auf 1080×1920 zugeschnitten)</small></summary>
+          <form id="bgForm" class="own-form" onsubmit="return false">
+            <input type="file" id="bgFile" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" />
+            <input type="text" id="bgTitle" placeholder="Name, z. B. „Rosa Streifen“" />
+            <input type="text" id="bgLicense" placeholder="Lizenz / Quelle, z. B. „eigenes Foto“ oder „Pixabay-Lizenz“" />
+            <p class="hint">Bitte angeben, woher das Bild stammt und dass du es kommerziell nutzen darfst – das wird im
+              Manifest gespeichert.</p>
+            <button class="btn primary" id="bgUpload">Hinzufügen</button>
+          </form>
+        </details>
+        <button class="btn ghost" data-reset="frame">Bildrahmen auf die Vorlage zurücksetzen</button>
+      </div>
+
+      <div class="tab" id="tab-filter">
+        <p class="hint">Filter färben das ganze Video – live in der Vorschau und beim Rendern identisch. Die Bilder zeigen
+          jeden Look an einer Stelle deines Videos.</p>
+        <div class="grade-head">
+          <button id="gradeAutoBtn" class="btn ghost" title="Belichtung, Kontrast und Farbstich messen und ausgleichen">
+            Automatisch korrigieren</button>
+          <span id="gradeAutoInfo" class="auto-info"></span>
+          <button id="compareBtn" class="btn ghost" title="Gedrückt halten zeigt das Original">Vorher / Nachher</button>
+        </div>
+        <div id="lookGrid" class="look-grid"></div>
+        <h3 class="sec-title">Feinschliff</h3>
+        <form id="look-grade" class="fine" onsubmit="return false"></form>
+        <button class="btn ghost" data-reset="grade">Filter und Korrekturen zurücksetzen</button>
+        <details class="lib-add">
+          <summary>Eigene LUT hinzufügen <small>(.cube, z. B. aus einem LUT-Paket)</small></summary>
+          <form id="lutForm" class="own-form" onsubmit="return false">
+            <input type="file" id="lutFile" accept=".cube" />
+            <input type="text" id="lutTitle" placeholder="Name, z. B. „Kodak Portra“" />
+            <input type="text" id="lutLicense" placeholder="Lizenz / Quelle, z. B. „gekauft bei …, kommerzielle Nutzung erlaubt“" />
+            <p class="hint">Nur 3D-LUTs (.cube) bis Größe 65. Die Lizenzangabe wird im Manifest gespeichert. Danach unter
+              „Eigene LUT“ im Feinschliff wählbar.</p>
+            <button class="btn primary" id="lutUpload">Hinzufügen</button>
+          </form>
+          <div id="lutList" class="lib-list"></div>
+        </details>
+      </div>
+
+      <div class="tab" id="tab-cinema">
+        <h3 class="sec-title">Cinematic Effects</h3>
+        <p class="hint">Weicher, hochwertiger Film-Look bei scharfem Bild und natürlicher Haut. Jeder Effekt wirkt nur dort,
+          wo er hingehört (Haut, Hintergrund, Lichter, Details) – nie als Weichzeichner über das ganze Video. Einzeln
+          einschalten, frei kombinieren, Intensität 0–100 %. Unabhängig von den Filtern: die liegen weiterhin darüber.</p>
+        <div class="grade-head">
+          <span id="cineStatus" class="cine-status"></span>
+          <button id="cineCompare" class="btn ghost" title="Gedrückt halten zeigt das Bild ohne Cinematic Effects">Vorher / Nachher</button>
+        </div>
+        <form id="look-cinema" class="fine" onsubmit="return false"></form>
+        <button class="btn ghost" data-reset="cinema">Cinematic Effects zurücksetzen</button>
+        <p class="hint">Wirken auf dein Video, nicht auf B-Roll und Hintergrundbilder. Angehaltenes Bild: sofort.
+          Beim Abspielen und beim Export wird die Fassung einmal im Hintergrund berechnet (etwa 1–3× Videolänge).</p>
+      </div>
+
+      <div class="tab" id="tab-hl">
+        <div class="hl-head">
+          <div class="hl-row">
+            <div id="hlStats" class="stats"></div>
+            <button id="hlBrollAuto" class="btn ghost" hidden
+              title="Für alle B-Roll-Stellen ohne Clip über den Suchbegriff einen passenden Pixabay-Clip laden">
+              Fehlende Clips suchen</button>
+            <button id="hlAutoBtn" class="btn ghost" title="Aufzählungen, Zahlen und Signalwörter automatisch finden">
+              Automatisch vorschlagen</button>
+          </div>
+          <div class="hl-row">
+            <span id="hlSelLabel" class="sel-label"></span>
+            <button class="btn add bullet" data-add="bullet" disabled>+ Bullet Point</button>
+            <button class="btn add keyword" data-add="keyword" disabled>+ Schlüsselwort</button>
+            <button class="btn add zoom" data-add="zoom" disabled>+ Zoom</button>
+            <button class="btn add broll" data-add="broll" disabled>+ B-Roll</button>
+          </div>
+          <p class="hint">Klick auf das erste Wort, <kbd>Umschalt</kbd>+Klick auf das letzte, dann oben den Typ wählen.
+            <kbd>Strg</kbd>+Klick springt in der Vorschau zum Wort. &nbsp;
+            <span class="w hl-bullet">Bullet Point</span> <span class="w hl-keyword">Schlüsselwort</span>
+            <span class="w hl-zoom">Zoom</span> <span class="w hl-broll">B-Roll</span></p>
+        </div>
+        <form id="hookForm" class="hook-edit" onsubmit="return false">
+          <div class="hook-head">
+            <b>Hook am Anfang</b>
+            <span id="hookInfo" class="hint"></span>
+            <button type="button" id="hookPlay" class="btn ghost" title="Vorschau an den Anfang setzen">▶ Anfang</button>
+            <button type="button" id="hookDel" class="btn ghost">Entfernen</button>
+          </div>
+          <input id="hookTitle" class="hook-title" maxlength="120" autocomplete="off"
+            placeholder="Großer Titel, z. B. Mein 2. Auftrag als *Pinterest-Managerin*">
+          <div class="hook-row">
+            <input id="hookSub" maxlength="160" autocomplete="off" placeholder="Untertitel (optional)">
+            <label>Dauer <select id="hookDur">
+              <option value="">automatisch</option>
+              <option value="2">2 s</option><option value="3">3 s</option><option value="4">4 s</option>
+              <option value="5">5 s</option><option value="6">6 s</option><option value="8">8 s</option>
+            </select></label>
+          </div>
+          <p class="hint"><code>*Wort*</code> färbt ein Wort in der Akzentfarbe, <code>|</code> erzwingt einen Zeilenumbruch.
+            Aussehen unten unter „Hook-Titel“.</p>
+        </form>
+        <div class="hl-body">
+          <div id="hlList" class="hl-list"></div>
+          <div id="hlTranscript" class="transcript"></div>
+        </div>
+        <div class="looks">
+          <h3>Aussehen</h3>
+          <details>
+            <summary>Hook-Titel</summary>
+            <form id="look-hook" class="fine" onsubmit="return false"></form>
+            <button class="btn ghost" data-reset="hook">Auf die Vorlage zurücksetzen</button>
+          </details>
+          <details open>
+            <summary>Bullet Points</summary>
+            <form id="look-bullet" class="fine" onsubmit="return false"></form>
+            <button class="btn ghost" data-reset="bullet">Auf die Vorlage zurücksetzen</button>
+          </details>
+          <details>
+            <summary>Schlüsselwörter</summary>
+            <form id="look-emphasis" class="fine" onsubmit="return false"></form>
+            <button class="btn ghost" data-reset="emphasis">Auf die Vorlage zurücksetzen</button>
+          </details>
+          <details>
+            <summary>Zooms</summary>
+            <form id="look-zoom" class="fine" onsubmit="return false"></form>
+            <button class="btn ghost" data-reset="zoom">Auf die Vorlage zurücksetzen</button>
+          </details>
+          <details>
+            <summary>B-Roll</summary>
+            <form id="look-broll" class="fine" onsubmit="return false"></form>
+            <button class="btn ghost" data-reset="broll">Auf die Vorlage zurücksetzen</button>
+          </details>
+        </div>
+      </div>
+
+      <div class="tab" id="tab-ton">
+        <p class="hint">Soundeffekte landen automatisch auf sichtbaren Ereignissen (B-Roll, Bullet Point …), die Takes
+          einer Gruppe wechseln sich ab. Pegel sind relativ zur Stimme; am Ende wird alles auf −14 LUFS angeglichen.</p>
+        <form id="look-sound" class="fine" onsubmit="return false"></form>
+        <button class="btn ghost" data-reset="sound">Ton-Einstellungen zurücksetzen</button>
+
+        <h3 class="sec-title">Bibliothek</h3>
+        <p class="hint">Nur kostenlose, kommerziell nutzbare Dateien ohne Namensnennungspflicht. Quelle und Lizenz stehen
+          bei jedem Eintrag. Löschen geht nur, wenn kein Projekt die Datei verwendet.</p>
+        <nav class="subtabs" id="libTabs">
+          <button data-lib="music" class="active">Musik</button>
+          <button data-lib="sfx">Effekte</button>
+          <button data-lib="broll">B-Roll</button>
+        </nav>
+        <div id="libList" class="lib-list"></div>
+
+        <details class="lib-add">
+          <summary>Neue Sounds suchen <small>(Openverse · nur CC0, gemeinfrei)</small></summary>
+          <form id="ovForm" class="search-row" onsubmit="return false">
+            <input type="text" id="ovQuery" placeholder="z. B. whoosh, pop, upbeat background" />
+            <select id="ovKind"><option value="sfx">Effekt</option><option value="music">Musik</option></select>
+            <select id="ovGroup" title="In welche Effekt-Gruppe"></select>
+            <button class="btn primary" id="ovSearch">Suchen</button>
+          </form>
+          <div id="ovResults" class="ov-results"></div>
+        </details>
+
+        <details class="lib-add">
+          <summary>Eigene Datei hinzufügen</summary>
+          <form id="ownForm" class="own-form" onsubmit="return false">
+            <input type="file" id="ownFile" accept="audio/*" />
+            <div class="search-row">
+              <input type="text" id="ownTitle" placeholder="Titel" />
+              <select id="ownKind"><option value="music">Musik</option><option value="sfx">Effekt</option></select>
+              <select id="ownGroup"></select>
+            </div>
+            <input type="text" id="ownLicense" placeholder="Lizenz / Quelle, z. B. „Epidemic Sound, Abo-Lizenz“" />
+            <p class="hint">Nur Dateien, die du kommerziell nutzen darfst. Die Angabe wird im Manifest gespeichert.</p>
+            <button class="btn primary" id="ownUpload">Hinzufügen</button>
+          </form>
+        </details>
+      </div>
+
+      <div class="tab" id="tab-schnitt">
+        <div class="cut-head">
+          <div id="cutStats" class="stats"></div>
+          <label class="slider-row">
+            <span>Pausen herausschneiden ab</span>
+            <input type="range" id="gapSlider" min="0.15" max="1.5" step="0.05" />
+            <output id="gapValue"></output>
+          </label>
+          <div class="legend">
+            <span class="w">Wort</span> bleibt ·
+            <span class="w removed">Wort</span> wird entfernt ·
+            <span class="w restored">Wort</span> zurückgeholt ·
+            <span class="pause">⏸ 0,6 s</span> Pause wird gekürzt
+          </div>
+          <p class="hint">Klick auf ein Wort: entfernen oder zurückholen. Mit <kbd>Strg</kbd>+Klick springst du in der
+            Vorschau zu dem Wort.</p>
+          <button id="applyCutBtn" class="btn primary" disabled>Schnitt anwenden</button>
+        </div>
+        <div id="transcript" class="transcript"></div>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="newDialog">
+    <form method="dialog" class="dialog" id="newForm">
+      <h2>Neues Projekt</h2>
+      <p class="hint">Wähle ein Video aus dem Ordner <code>raw footage</code> oder lade eins hoch. Danach laufen
+        Transkript, Grobschnitt und 9:16-Zuschnitt automatisch (etwa 1 Minute pro Minute Video).</p>
+      <div id="rawList" class="raw-list"></div>
+      <label class="upload">
+        <span>… oder Video hochladen:</span>
+        <input type="file" id="uploadInput" accept="video/*" />
+      </label>
+      <label class="name-row">Projektname <input type="text" id="newName" placeholder="z. B. tipps-reichweite" /></label>
+      <div class="dialog-actions">
+        <button value="cancel" class="btn ghost">Abbrechen</button>
+        <button id="startNewBtn" value="default" class="btn primary">Starten</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="brollDialog" class="wide">
+    <form method="dialog" class="dialog" id="brollForm" onsubmit="return false">
+      <div class="dlg-head">
+        <h2>B-Roll wählen</h2>
+        <button value="cancel" class="icon close" title="Schließen" formmethod="dialog">✕</button>
+      </div>
+      <p class="hint" id="brSpoken"></p>
+      <div class="search-row">
+        <input type="text" id="brQuery" placeholder="Suchbegriff, z. B. Laptop Büro" />
+        <select id="brLang"><option value="de">Deutsch</option><option value="en">Englisch</option></select>
+        <button class="btn primary" id="brSearch">Suchen</button>
+      </div>
+      <div id="brLibWrap">
+        <div class="group-title">Schon in deiner Bibliothek</div>
+        <div id="brLib" class="br-grid small"></div>
+      </div>
+      <div class="group-title">Ergebnisse <span id="brTotal"></span></div>
+      <div id="brResults" class="br-grid"></div>
+      <div class="dlg-foot">
+        <span class="hint">Videos von <a href="https://pixabay.com/" target="_blank" rel="noopener">Pixabay</a>
+          · Pixabay-Lizenz: kostenlos, kommerziell nutzbar, keine Namensnennung nötig.</span>
+        <button class="btn ghost" id="brMore" hidden>Mehr laden</button>
+        <button class="btn ghost" id="brNone">Ohne Clip</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" hidden></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>

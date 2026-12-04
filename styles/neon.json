@@ -1,0 +1,17 @@
+{
+  "id": "neon",
+  "order": 5,
+  "name": "Neon",
+  "description": "Kräftige Schrift mit grünem Leuchten auf dem gesprochenen Wort. Gut für Tech- und Gaming-Themen.",
+  "font": {"id": "archivoblack"},
+  "caption": {
+    "size": 76, "uppercase": true, "color": "#FFFFFF", "active_color": "#39FF88", "stroke_width": 0,
+    "shadow": "0 0 18px rgba(57,255,136,0.45), 0 4px 14px rgba(0,0,0,0.7)", "max_words": 3, "animation": "pop",
+    "active_scale": 1.06
+  },
+  "emphasis": {"color": "#FF3DF2", "scale": 1.15},
+  "bullet": {
+    "look": "box", "bg": "#0B0F0D", "color": "#39FF88", "accent": "#39FF88", "accent_text": "#0B0F0D"
+  },
+  "zoom": {"strength": 1.18}
+}

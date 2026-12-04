@@ -1,0 +1,18 @@
+{
+  "id": "minimal",
+  "order": 3,
+  "name": "Minimal",
+  "description": "Normale Schreibweise, ruhiges Einblenden. Noch nicht gesprochene Wörter sind abgedunkelt.",
+  "font": {"id": "inter", "weight": 600},
+  "caption": {
+    "size": 62, "uppercase": false, "color": "#FFFFFF", "active_color": "#FFFFFF", "inactive_opacity": 0.45,
+    "stroke_width": 0, "shadow": "0 2px 14px rgba(0,0,0,0.75)", "letter_spacing": 0, "max_words": 5,
+    "strip_punct": false, "animation": "fade", "active_scale": 1.0, "y": 0.61
+  },
+  "emphasis": {"color": "#FFD166", "scale": 1.1, "animation": "none"},
+  "bullet": {
+    "look": "plain", "color": "#FFFFFF", "accent": "#FFFFFF", "accent_text": "#111111", "size": 58,
+    "animation": "fade"
+  },
+  "zoom": {"strength": 1.1, "speed": 0.35}
+}

@@ -1,0 +1,28 @@
+{
+  "id": "caption-editorial-emphasis",
+  "title": "Editorial Emphasis",
+  "description": "Dual-font system with dramatic size contrast for emphasis words",
+  "type": "Komponente",
+  "tags": [
+    "captions",
+    "caption-style",
+    "editorial",
+    "typography",
+    "emphasis"
+  ],
+  "files": [
+    "hyperframes/caption-editorial-emphasis/caption-editorial-emphasis.html"
+  ],
+  "skipped": [],
+  "external_refs": [
+    "cdn.jsdelivr.net",
+    "fonts.googleapis.com",
+    "fonts.gstatic.com"
+  ],
+  "source": "https://github.com/heygen-com/hyperframes/tree/main/registry/components/caption-editorial-emphasis",
+  "license": "Apache License 2.0",
+  "license_file": "hyperframes/LICENSE-Apache-2.0.txt",
+  "commercial_use": true,
+  "attribution": "© HeyGen / HyperFrames-Mitwirkende, Apache-2.0",
+  "added": "2026-12-03"
+}

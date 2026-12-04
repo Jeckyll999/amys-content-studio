@@ -1,0 +1,17 @@
+{
+  "id": "default",
+  "order": 1,
+  "name": "Klar & Fett",
+  "description": "Große weiße Großbuchstaben mit schwarzer Kontur, gesprochenes Wort gelb. Der Klassiker für Talking Heads.",
+  "font": {"id": "montserrat", "weight": 800},
+  "caption": {
+    "size": 84, "uppercase": true, "color": "#FFFFFF", "active_color": "#FFE14D", "stroke_width": 9,
+    "stroke_color": "#000000", "shadow": "0 8px 24px rgba(0,0,0,0.55)", "max_words": 3, "animation": "pop",
+    "active_scale": 1.05
+  },
+  "emphasis": {"color": "#3DF57A", "scale": 1.2},
+  "bullet": {
+    "look": "box", "bg": "#FFFFFF", "color": "#111111", "accent": "#FFE14D", "accent_text": "#111111"
+  },
+  "zoom": {"strength": 1.18}
+}

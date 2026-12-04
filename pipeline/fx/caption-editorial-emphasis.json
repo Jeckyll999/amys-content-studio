@@ -1,0 +1,21 @@
+{
+  "id": "caption-editorial-emphasis",
+  "kind": "caption",
+  "name": "Editorial (großes Schlüsselwort)",
+  "description": "Schlichte Schrift, Wörter erscheinen beim Sprechen; Schlüsselwörter riesig, kursiv in Serifenschrift, in eigener Zeile von links hereingleitend. Wirkt wie ein Magazin-Layout.",
+  "source": "caption-editorial-emphasis",
+  "license": "Apache License 2.0 (HyperFrames-Registry, © HeyGen / HyperFrames-Mitwirkende), nachgebaut",
+  "params": {"entry": 0.1, "word_scale": 1.12, "slide": 0.2, "slide_from": 1080},
+  "css": ".fx-br { flex-basis: 100%; height: 0; } .cap-word { font-weight: 400; } .cap-word.kw { line-height: 0.9; }",
+  "preset": {
+    "font": "inter",
+    "caption": {
+      "size": 70, "uppercase": false, "letter_spacing": 0, "line_height": 1.1, "word_gap": 0.18,
+      "color": "#F5F0D0", "active_color": "#F5F0D0", "active_bg": null, "inactive_opacity": 1.0,
+      "active_scale": 1.0, "stroke_width": 0, "max_words": 4,
+      "shadow": "0 2px 12px rgba(0,0,0,0.6), 0 4px 24px rgba(0,0,0,0.35)"
+    },
+    "emphasis": {"enabled": true, "mode": "inline", "font": "playfair-italic", "color": "#F5F0D0", "bg": null,
+                 "scale": 1.9, "animation": "none"}
+  }
+}

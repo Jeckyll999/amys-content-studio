@@ -1,0 +1,19 @@
+.env
+.venv/
+node_modules/
+__pycache__/
+*.pyc
+*.stackdump
+/.claude/
+/raw footage/
+/projects/
+/export/
+/references/
+/assets/.cache/
+/assets/models/u2net_human_seg.onnx
+/assets/models/*.part
+/assets/broll/*
+/assets/backgrounds/*
+/assets/luts/*
+/assets/sfx/hf-*
+!/assets/**/.gitkeep

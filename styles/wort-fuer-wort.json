@@ -1,0 +1,18 @@
+{
+  "id": "wort-fuer-wort",
+  "order": 4,
+  "name": "Wort für Wort",
+  "description": "Immer nur ein Wort, sehr groß und schmal geschnitten. Viel Energie, schnelles Tempo.",
+  "font": {"id": "anton"},
+  "caption": {
+    "size": 150, "uppercase": true, "color": "#FFFFFF", "active_color": "#FFFFFF", "stroke_width": 10,
+    "stroke_color": "#000000", "shadow": "0 10px 30px rgba(0,0,0,0.6)", "letter_spacing": 0.02, "max_words": 1,
+    "animation": "pop", "active_scale": 1.0, "y": 0.58
+  },
+  "emphasis": {"color": "#FFE14D", "scale": 1.1},
+  "bullet": {
+    "look": "marker", "font": "anton", "uppercase": true, "size": 72, "bg": "#FFFFFF", "color": "#111111",
+    "accent": "#FFE14D", "accent_text": "#111111"
+  },
+  "zoom": {"strength": 1.22, "speed": 0.08, "jumpcut": true}
+}

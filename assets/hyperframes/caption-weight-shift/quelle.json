@@ -1,0 +1,27 @@
+{
+  "id": "caption-weight-shift",
+  "title": "Weight Shift",
+  "description": "Elegant font-weight transition between caption lines",
+  "type": "Komponente",
+  "tags": [
+    "captions",
+    "caption-style",
+    "minimal",
+    "typography"
+  ],
+  "files": [
+    "hyperframes/caption-weight-shift/caption-weight-shift.html"
+  ],
+  "skipped": [],
+  "external_refs": [
+    "cdn.jsdelivr.net",
+    "fonts.googleapis.com",
+    "fonts.gstatic.com"
+  ],
+  "source": "https://github.com/heygen-com/hyperframes/tree/main/registry/components/caption-weight-shift",
+  "license": "Apache License 2.0",
+  "license_file": "hyperframes/LICENSE-Apache-2.0.txt",
+  "commercial_use": true,
+  "attribution": "© HeyGen / HyperFrames-Mitwirkende, Apache-2.0",
+  "added": "2026-12-03"
+}

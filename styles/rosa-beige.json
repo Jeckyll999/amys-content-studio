@@ -1,0 +1,25 @@
+{
+  "id": "rosa-beige",
+  "order": 9,
+  "name": "Rosa & Beige (girly)",
+  "description": "Video als abgerundete Karte auf zartem Rosa, Untertitel mit rosa Pille, Schlüsselwörter in Schreibschrift, Karten in Beige und Creme.",
+  "font": {"id": "poppins-semibold"},
+  "caption": {
+    "size": 66, "uppercase": false, "color": "#FFFFFF", "active_color": "#FFFFFF", "active_bg": "#EE8FB3",
+    "inactive_opacity": 1.0, "stroke_width": 0, "shadow": "0 2px 4px rgba(90,25,50,0.55), 0 4px 18px rgba(90,25,50,0.6)",
+    "y": 0.66, "letter_spacing": 0, "word_gap": 0.22, "max_words": 3, "strip_punct": false,
+    "animation": "pop", "active_scale": 1.04
+  },
+  "emphasis": {"color": "#9B2D5E", "scale": 1.55, "font": "greatvibes", "animation": "pop", "bg": "#FFF7F2"},
+  "bullet": {
+    "look": "box", "font": "playfair-italic", "size": 60, "color": "#7A3B55", "bg": "#F7EADF",
+    "accent": "#EE8FB3", "accent_text": "#FFFFFF", "animation": "pop"
+  },
+  "hook": {
+    "look": "box", "font": "playfair-italic", "size": 70, "sub_size": 36, "position": "top", "y": 0.15, "max_width": 0.82, "color": "#7A3B55", "bg": "#FFF7F2",
+    "accent": "#E46C9A", "sub_font": "poppins-semibold", "sub_color": "#7A3B55", "animation": "pop"
+  },
+  "frame": {"enabled": true, "width": 0.9, "height": 0.66, "y": 0.5, "radius": 56, "bg": "#F6DCE3"},
+  "zoom": {"strength": 1.12, "push_strength": 1.08, "speed": 0.3},
+  "broll": {"entry": "fade", "min_len": 2.0, "max_len": 3.5}
+}

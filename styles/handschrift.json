@@ -1,0 +1,18 @@
+{
+  "id": "handschrift",
+  "order": 7,
+  "name": "Handschrift",
+  "description": "Marker-Schrift, Wörter erscheinen nacheinander beim Sprechen. Persönlich, wie von Hand notiert.",
+  "font": {"id": "permanentmarker"},
+  "caption": {
+    "size": 80, "uppercase": false, "color": "#FFFFFF", "active_color": "#FF8A3D", "stroke_width": 8,
+    "stroke_color": "#000000", "shadow": "0 6px 16px rgba(0,0,0,0.5)", "letter_spacing": 0, "max_words": 3,
+    "strip_punct": false, "animation": "reveal", "active_scale": 1.0
+  },
+  "emphasis": {"color": "#FFE14D", "scale": 1.15},
+  "bullet": {
+    "look": "marker", "font": "permanentmarker", "size": 60, "bg": "#FFFFFF", "color": "#111111",
+    "accent": "#FFE14D", "accent_text": "#111111"
+  },
+  "zoom": {"strength": 1.15}
+}

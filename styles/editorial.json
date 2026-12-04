@@ -1,0 +1,20 @@
+{
+  "id": "editorial",
+  "order": 8,
+  "name": "Editorial",
+  "description": "Elegante Serifenschrift in normaler Schreibweise, warmes Gold auf dem gesprochenen Wort.",
+  "font": {"id": "dmserif"},
+  "caption": {
+    "size": 86, "uppercase": false, "color": "#FFFFFF", "active_color": "#F5C26B", "inactive_opacity": 0.6,
+    "stroke_width": 0, "shadow": "0 3px 16px rgba(0,0,0,0.7)", "letter_spacing": 0, "max_words": 4,
+    "strip_punct": false, "animation": "fade", "active_scale": 1.0
+  },
+  "emphasis": {
+    "color": "#111111", "bg": "#F5C26B", "scale": 1.0, "animation": "none"
+  },
+  "bullet": {
+    "look": "plain", "font": "dmserif", "size": 64, "color": "#FFFFFF", "accent": "#F5C26B",
+    "accent_text": "#111111", "animation": "fade"
+  },
+  "zoom": {"strength": 1.12, "speed": 0.3}
+}

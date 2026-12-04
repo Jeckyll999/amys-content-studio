@@ -1,0 +1,20 @@
+{
+  "name": "video_editor",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "gsap": "^3.15.0",
+    "hyperframes": "^0.10.10"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
+  }
+}
