@@ -149,7 +149,7 @@ if ($LASTEXITCODE -ne 0) { Hinweis "Freistellungsmodell konnte nicht geladen wer
 else { Ok "Freistellungsmodell bereit" }
 
 # ------------------------------------------------------------------ 5. Claude-Code-Skill
-Schritt "Claude-Code-Skill "video-schnitt""
+Schritt "Claude-Code-Skill 'video-schnitt'"
 if ($OhneSkill) { Hinweis "übersprungen (-OhneSkill)" } else {
 $SkillSrc = Join-Path $Root "_einrichtung\skill\video-schnitt"
 $SkillDst = Join-Path $HOME ".claude\skills\video-schnitt"
@@ -178,7 +178,7 @@ $cfg = [ordered]@{
     })
 }
 [IO.File]::WriteAllText($Launch, ($cfg | ConvertTo-Json -Depth 5), (New-Object Text.UTF8Encoding $false))
-Ok "Vorschau-Eintrag "design-board" angelegt (.claude\launch.json)"
+Ok "Vorschau-Eintrag 'design-board' angelegt (.claude\launch.json)"
 
 # ------------------------------------------------------------------ 7. Kurztest
 Schritt "Kurztest"
@@ -189,6 +189,6 @@ if ($LASTEXITCODE -ne 0) { throw "Pipeline startet nicht" }
 Ok "Pipeline startet"
 
 Write-Host ""
-Write-Host "Fertig! Content Studio starten: Doppelklick auf "Content Studio starten.cmd"" -ForegroundColor Green
-Write-Host "Oder in Claude Code: "Schneide mir das Video in raw footage" – der Skill video-schnitt übernimmt." -ForegroundColor Green
+Write-Host "Fertig! Content Studio starten: Doppelklick auf 'Content Studio starten.cmd'" -ForegroundColor Green
+Write-Host "Oder in Claude Code: 'Schneide mir das Video in raw footage' – der Skill video-schnitt übernimmt." -ForegroundColor Green
 Write-Host "(Ist Claude Code gerade offen, einmal neu starten, damit es den Skill sieht.)"
