@@ -1,0 +1,107 @@
+{
+  "id": "hashtag-pille",
+  "name": "Hashtag wird Pille",
+  "description": "Ein Hashtag wird mit rosa Cursor getippt und rastet per hartem Schnitt als Pille mit Herz ein.",
+  "license": "Eigene Erstellung (Content Studio); Schrift Jost: SIL Open Font License 1.1",
+  "source": "animationen/hashtag-pille",
+  "font": "jost",
+  "duration": 4.2,
+  "min_duration": 2.0,
+  "height": 210,
+  "timing": {
+    "type_start": 0.25,
+    "per_char": 0.13,
+    "type_min": 0.4,
+    "type_max": 1.6,
+    "gap": 0.25,
+    "hold_min": 0.8
+  },
+  "sounds": [
+    {
+      "at": "type0",
+      "group": "typing",
+      "max": "type"
+    },
+    {
+      "at": "cut",
+      "group": "pop",
+      "main": true
+    }
+  ],
+  "vars": [
+    {
+      "id": "text",
+      "label": "Text",
+      "type": "text",
+      "default": "hallo Amy?",
+      "max": 40
+    },
+    {
+      "id": "zeichen",
+      "label": "Zeichen davor",
+      "type": "text",
+      "default": "#",
+      "max": 3
+    },
+    {
+      "id": "icon",
+      "label": "Icon in der Pille",
+      "type": "select",
+      "default": "herz",
+      "options": [
+        [
+          "herz",
+          "Herz"
+        ],
+        [
+          "stern",
+          "Stern"
+        ],
+        [
+          "keins",
+          "Keins"
+        ]
+      ]
+    },
+    {
+      "id": "hintergrund",
+      "label": "Hintergrund (Vollbild)",
+      "type": "color",
+      "default": "#ffffff"
+    },
+    {
+      "id": "textfarbe",
+      "label": "Getippter Text",
+      "type": "color",
+      "default": "#3a1a2a",
+      "overlay": "#ffffff"
+    },
+    {
+      "id": "cursorfarbe",
+      "label": "Cursor",
+      "type": "color",
+      "default": "#ff5c9a"
+    },
+    {
+      "id": "pillenfarbe",
+      "label": "Pille",
+      "type": "color",
+      "default": "#ffe3ee"
+    },
+    {
+      "id": "pillentext",
+      "label": "Text und Icon in der Pille",
+      "type": "color",
+      "default": "#c2185b"
+    },
+    {
+      "id": "schriftgroesse",
+      "label": "Schriftgröße (px)",
+      "type": "number",
+      "default": 112,
+      "min": 60,
+      "max": 160
+    }
+  ],
+  "css": ".hp-slot { position: absolute; left: 0; width: 1080px; height: 0; padding-right: 120px; display: flex; align-items: center; justify-content: center; } .hp-typed, .hp-pill { font-family: \"Anim-hashtag-pille\", sans-serif; font-weight: 500; line-height: 1; white-space: pre; } .hp-typed { letter-spacing: -0.01em; } .an-overlay .hp-typed { text-shadow: 0 3px 16px rgba(0,0,0,0.55), 0 1px 3px rgba(0,0,0,0.45); } .hp-ch { position: relative; } .hp-k { position: absolute; top: -0.06em; width: 0.055em; height: 1.12em; } .hp-after { left: 100%; margin-left: 0.04em; } .hp-before { right: 100%; margin-right: 0.04em; } .hp-pill { display: flex; align-items: center; gap: 0.26em; height: 1.8em; padding: 0 0.7em 0 0.58em; border-radius: 0.9em; white-space: nowrap; box-shadow: 0 0.14em 0.32em -0.14em rgba(194, 24, 91, 0.35); } .hp-pill.ohne-icon { padding: 0 0.7em; } .hp-icon { width: 0.8em; height: 0.8em; flex: none; } .hp-ptext { transform: translateY(-0.04em); }"
+}

@@ -12,6 +12,7 @@ entscheidest du sie nach Bedeutung, nicht nach Schlagwörtern.
 | `zoom` | `punch`: schneller Sprung näher ans Gesicht · `push`: langsames Heranfahren | Pointen, starke Behauptungen (`punch`); ruhige, persönliche Sätze (`push`) |
 | `bullet` | Textkarte (Stil aus der Vorlage), bleibt 2,5–6 s stehen | Aufzählungen, Kernaussagen zum Mitnehmen, Hook-Titel |
 | `broll` | Zwischenschnitt mit Stock-Video (Vollbild oder Bild-im-Bild) | Konkretes, das man zeigen kann: Orte, Tätigkeiten, Gegenstände |
+| `animation` | Bearbeitbare Text-Animation aus `pipeline/anim` (z. B. `hashtag-pille`: Hashtag wird getippt und rastet als Pille ein), Vollbild oder über dem Video | Ein Schlagwort, Motto oder Hashtag zum Mitnehmen; höchstens 1–2 pro Video |
 
 ## Tempo
 
@@ -84,6 +85,19 @@ Großer Titel ab Sekunde 0, darunter optional ein kleinerer Untertitel. Gesetzt 
 - Nach `broll-search` immer den Kontaktbogen ansehen und den Clip bewusst wählen (siehe SKILL.md, Schritt 6).
 - `mode`: `full` (Standard, deckt den Sprecher ab) für kurze Einschübe; `card` (Bild-im-Bild oben, Sprecher bleibt
   sichtbar) für längere Erklärungen, bei denen das Gesicht wichtig bleibt.
+
+## Animationen
+
+- Vorlagen: `pipeline/anim/<id>.json` (Name, Dauer, einstellbare Werte). Zurzeit `hashtag-pille`
+  (4,2 s: tippen bis 1,85 s, Schnitt zur Pille bei 2,1 s, dann stehen).
+- Eintrag: `{"type": "animation", "from": 50, "to": 52, "template": "hashtag-pille", "text": "endlich frei",
+  "mode": "full"}`. `text` kurz halten (bis ~20 Zeichen, ohne `#` – das Zeichen setzt die Vorlage), Sprache des
+  Videos. `mode`: `full` (eigener Hintergrund, deckt die Person ab, Untertitel pausieren) oder `overlay`
+  (über dem Video, weicht dem Gesicht aus). Optional `length` in Sekunden und `vars` (z. B.
+  `{"icon": "stern", "pillenfarbe": "#ffe3ee"}`) – Farben passend zum Look wählen.
+  `x`/`y`: Verschiebung in px gegenüber der automatischen Lage (negativ = links/höher), z. B. `"y": -200`.
+- Wie eine Vollbild-B-Roll behandeln: nicht im Hook, nicht über einer B-Roll oder Karte (die Ausgabe warnt), kein
+  Zoom gleichzeitig. Ton: Vorgabe „auto“ (Tippen + Pop), im Bereich `sound` als `sfx_animation` änderbar.
 
 ## Beispiel
 

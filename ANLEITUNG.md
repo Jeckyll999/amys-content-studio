@@ -9,7 +9,7 @@ Alles läuft lokal auf deinem PC und ist kostenlos.
 
 ## Was du brauchst
 
-- Windows 10 oder 11, etwa 10 GB freien Speicher
+- Windows 10/11 oder ein Mac mit Apple Silicon, etwa 10 GB freien Speicher
 - Claude Code (Desktop-App oder Terminal)
 - Empfohlen: NVIDIA-Grafikkarte – ohne geht alles auch, nur langsamer
 
@@ -17,11 +17,14 @@ Alles läuft lokal auf deinem PC und ist kostenlos.
 
 1. ZIP entpacken, z. B. nach `C:\Content Studio`.
 2. Den Ordner in Claude Code öffnen und schreiben: **„Richte das Content Studio ein.“**
-   Claude führt `einrichten.ps1` aus und fragt nach, falls Python, Node.js oder ffmpeg fehlen.
+   Claude führt `einrichten.ps1` (Mac: `einrichten.sh`) aus und fragt nach, falls Python, Node.js oder ffmpeg fehlen.
 
    Ohne Claude geht es auch: Rechtsklick auf `einrichten.ps1` → „Mit PowerShell ausführen“, oder in PowerShell:
    `powershell -ExecutionPolicy Bypass -File einrichten.ps1 -Installieren`
    (`-Installieren` holt fehlende Programme über winget.)
+
+   Auf dem Mac ohne Claude, im Terminal im Studio-Ordner: `brew install node ffmpeg uv`, danach
+   `zsh einrichten.sh`.
 3. Claude Code einmal neu starten (dann kennt es den Skill „video-schnitt“).
 4. Optional, für die B-Roll-Suche: kostenloses Konto bei https://pixabay.com anlegen, den API-Schlüssel von
    https://pixabay.com/api/docs/ kopieren und in die Datei `.env` hinter `PIXABAY_API_KEY=` eintragen.
@@ -30,8 +33,10 @@ Alles läuft lokal auf deinem PC und ist kostenlos.
 
 - Rohvideo in den Ordner `raw footage` legen und Claude sagen: **„Schneide mir das Video zu einem Reel.“**
   Gern mit Wünschen („girly, rosa-beige“, „wie dieses Reel: <Link>“, „ohne Rückfragen“).
-- Content Studio öffnen: Doppelklick auf **`Content Studio starten.cmd`** (öffnet http://127.0.0.1:8765), oder
+- Content Studio öffnen: Doppelklick auf **`Content Studio starten.cmd`** (Mac: **`Content Studio starten.command`**; öffnet http://127.0.0.1:8765), oder
   Claude bitten, die Vorschau zu öffnen.
+- Eigene Videos und Bilder als B-Roll: im Reiter „Hervorhebungen“ beim Wählen eines Clips „Eigenes Video oder Bild
+  hochladen“. Videos werden auf 60 s gekürzt, Bilder werden zu einem 8-s-Clip mit sanftem Zoom.
 - Fertige Videos landen in `export`.
 
 ## Was im Paket ist – und was nicht

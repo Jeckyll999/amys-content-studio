@@ -185,11 +185,14 @@
             <button class="btn add keyword" data-add="keyword" disabled>+ Schlüsselwort</button>
             <button class="btn add zoom" data-add="zoom" disabled>+ Zoom</button>
             <button class="btn add broll" data-add="broll" disabled>+ B-Roll</button>
+            <button class="btn add animation" data-add="animation" disabled
+              title="Bearbeitbare Text-Animation (z. B. Hashtag wird Pille) an dieser Stelle">+ Animation</button>
           </div>
           <p class="hint">Klick auf das erste Wort, <kbd>Umschalt</kbd>+Klick auf das letzte, dann oben den Typ wählen.
             <kbd>Strg</kbd>+Klick springt in der Vorschau zum Wort. &nbsp;
             <span class="w hl-bullet">Bullet Point</span> <span class="w hl-keyword">Schlüsselwort</span>
-            <span class="w hl-zoom">Zoom</span> <span class="w hl-broll">B-Roll</span></p>
+            <span class="w hl-zoom">Zoom</span> <span class="w hl-broll">B-Roll</span>
+            <span class="w hl-animation">Animation</span></p>
         </div>
         <form id="hookForm" class="hook-edit" onsubmit="return false">
           <div class="hook-head">
@@ -278,7 +281,8 @@
             <input type="file" id="ownFile" accept="audio/*" />
             <div class="search-row">
               <input type="text" id="ownTitle" placeholder="Titel" />
-              <select id="ownKind"><option value="music">Musik</option><option value="sfx">Effekt</option></select>
+              <select id="ownKind"><option value="music">Musik</option><option value="sfx">Effekt</option>
+                <option value="broll">B-Roll (Video oder Bild)</option></select>
               <select id="ownGroup"></select>
             </div>
             <input type="text" id="ownLicense" placeholder="Lizenz / Quelle, z. B. „Epidemic Sound, Abo-Lizenz“" />
@@ -341,6 +345,20 @@
         <select id="brLang"><option value="de">Deutsch</option><option value="en">Englisch</option></select>
         <button class="btn primary" id="brSearch">Suchen</button>
       </div>
+      <details class="br-own" id="brOwn">
+        <summary>Eigenes Video oder Bild hochladen</summary>
+        <div class="own-form">
+          <input type="file" id="brOwnFile" accept="video/*,image/*,.heic,.heif" />
+          <div class="search-row">
+            <input type="text" id="brOwnTitle" placeholder="Titel (optional)" />
+            <input type="text" id="brOwnLicense" value="Eigene Aufnahme" placeholder="Quelle / Lizenz" />
+            <button type="button" class="btn primary" id="brOwnUpload">Hochladen &amp; einsetzen</button>
+          </div>
+          <p class="hint">Videos werden auf höchstens 60 s gekürzt, Bilder werden zu einem 8-s-Clip mit sanftem Zoom.
+            Stellst du die Stelle in der Liste auf „Karte“, erscheint das Bild als Einblendung über dem Video,
+            mit „Vollbild“ füllt es den ganzen Bildschirm. Nur eigene Dateien oder solche, die du kommerziell nutzen darfst.</p>
+        </div>
+      </details>
       <div id="brLibWrap">
         <div class="group-title">Schon in deiner Bibliothek</div>
         <div id="brLib" class="br-grid small"></div>

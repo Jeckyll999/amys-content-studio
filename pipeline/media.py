@@ -474,6 +474,80 @@ def add_background(file: Path, title: str, license_note: str) -> dict:
                                  "license_url": None, "added": date.today().isoformat()})
 
 
+HEIC_EXT = {".heic", ".heif"}
+OWN_VIDEO_EXT = {".mp4", ".mov", ".m4v", ".mkv", ".webm", ".avi"}
+
+
+def add_own_broll(file: Path, title: str, license_note: str, max_seconds: float = 60.0,
+                  image_seconds: float = 8.0) -> dict:
+    """Eigenes B-Roll-Video oder Bild übernehmen. Videos werden wie Pixabay-Clips umgewandelt (30 fps, Keyframe pro
+    Sekunde, ohne Ton); ein Bild wird zu einem kurzen Clip mit sanftem Zoom, damit es wie B-Roll eingeblendet werden
+    kann (Vollbild oder als Karte). Die Lizenzangabe kommt vom Nutzer."""
+    suffix = file.suffix.lower()
+    is_image = suffix in IMAGE_EXT or suffix in HEIC_EXT
+    if not is_image and suffix not in OWN_VIDEO_EXT:
+        raise ValueError("Bitte ein Video (mp4, mov …) oder Bild (jpg, png, webp) hochladen")
+    if suffix in HEIC_EXT and not shutil.which("sips"):
+        raise ValueError("HEIC-Bilder lassen sich nur auf dem Mac umwandeln – bitte das Foto als JPG speichern und erneut hochladen")
+    tmp = Path(tempfile.mkdtemp(prefix="broll-"))  # Zwischendateien nie neben das Original legen
+    try:
+        if is_image:
+            from PIL import Image, ImageOps
+
+            if suffix in HEIC_EXT:  # iPhone-Fotos: mit dem macOS-Werkzeug sips nach PNG wandeln
+                conv = tmp / "heic.png"
+                subprocess.run(["sips", "-s", "format", "png", str(file), "--out", str(conv)], check=True,
+                               capture_output=True)
+                file = conv
+            with Image.open(file) as im:
+                im = ImageOps.exif_transpose(im).convert("RGB")  # Handyfotos: Drehung aus den EXIF-Daten anwenden
+                w, h = im.size
+                tmp_png = tmp / "norm.png"
+                im.save(tmp_png)
+        else:
+            src = ffprobe(file)
+            w, h = int(src["width"]), int(src["height"])
+    except Exception as e:  # noqa: BLE001
+        shutil.rmtree(tmp, ignore_errors=True)
+        raise ValueError("Datei konnte nicht gelesen werden") from e
+    folder = ASSETS / FOLDER["broll"]
+    folder.mkdir(parents=True, exist_ok=True)
+    mid = f"own-{slugify(title)[:30] or ('bild' if is_image else 'clip')}-{int(time.time()) % 100000}"
+    dst, thumb = folder / f"{mid}.mp4", folder / f"{mid}.jpg"
+    enc = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-g", str(OUT_FPS), "-pix_fmt", "yuv420p",
+           "-movflags", "+faststart"]
+    try:
+        if is_image:
+            # Zielgröße wie bei Videos (9:16-tauglich), gerade Maße; zuerst doppelt so groß rechnen, damit der Zoom
+            # nicht ruckelt
+            s = min(1.0, (1080 / w) if w < h else (1920 / h))
+            ow, oh = max(2, int(w * s) // 2 * 2), max(2, int(h * s) // 2 * 2)
+            frames = int(image_seconds * OUT_FPS)
+            vf = (f"scale={ow * 2}:{oh * 2}:flags=lanczos,"
+                  f"zoompan=z='1+0.06*on/{frames}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={frames}"
+                  f":s={ow}x{oh}:fps={OUT_FPS},format=yuv420p")
+            ffmpeg("-i", tmp_png, "-frames:v", str(frames), "-vf", vf, *enc, dst)
+        else:
+            ffmpeg("-i", file, "-t", str(max_seconds), "-an", "-vf", f"{_cover_scale(w, h)},fps={OUT_FPS}", *enc, dst)
+        info = ffprobe(dst)
+        ffmpeg("-ss", str(min(1.0, info["duration"] / 2)), "-i", dst, "-frames:v", "1", "-vf", "scale=480:-2",
+               "-q:v", "4", thumb)
+    except Exception as e:  # noqa: BLE001
+        dst.unlink(missing_ok=True)
+        thumb.unlink(missing_ok=True)
+        raise ValueError("Datei konnte nicht umgewandelt werden") from e
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    fx, fy = _focus(dst, info)
+    return _store("broll", {
+        "id": mid, "kind": "broll", "file": f"broll/{dst.name}", "thumb": f"broll/{thumb.name}",
+        "title": title, "tags": [], "query": "", "source": "Eigenes Bild" if is_image else "Eigenes Video",
+        "image": is_image, "width": info["width"], "height": info["height"], "duration": round(info["duration"], 2),
+        "focus_x": fx, "focus_y": fy, "license": license_note, "license_url": None,
+        "added": date.today().isoformat(),
+    })
+
+
 def add_own(file: Path, kind: str, title: str, license_note: str, group: str = "other") -> dict:
     """Eigene Datei (z. B. gekaufte Musik) übernehmen; die Lizenzangabe kommt vom Nutzer."""
     folder = ASSETS / FOLDER[kind]

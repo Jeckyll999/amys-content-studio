@@ -12,12 +12,12 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from . import compose
+from . import animationen, compose
 from . import highlights as hl
 from .common import HYPERFRAMES, Project, read_json
 
-LABEL = {"bullet": "Bullet", "broll": "B-Roll", "zoom": "Zoom", "keyword": "Wort"}
-PRIORITY = {"bullet": 0, "broll": 1, "zoom": 2, "keyword": 3, "": 4}
+LABEL = {"bullet": "Bullet", "broll": "B-Roll", "zoom": "Zoom", "keyword": "Wort", "animation": "Animation"}
+PRIORITY = {"bullet": 0, "animation": 0, "broll": 1, "zoom": 2, "keyword": 3, "": 4}
 
 
 def moments(edit: dict, items: list[dict], limit: int = 16, hook: dict | None = None) -> list[tuple[float, str]]:
@@ -28,7 +28,10 @@ def moments(edit: dict, items: list[dict], limit: int = 16, hook: dict | None = 
     cand = []
     for it in hl.to_timeline(items, edit["words"]):
         a, b = it["start"], it["end"]
-        t = {"bullet": a + 0.8, "broll": (a + b) / 2, "zoom": a + 0.35, "keyword": a + 0.12}[it["type"]]
+        if it["type"] == "animation":  # nach dem Tippen, wenn das Endbild steht
+            t = a + 0.75 * (it.get("length") or (animationen.template(it.get("template")) or {}).get("duration", 2.0))
+        else:
+            t = {"bullet": a + 0.8, "broll": (a + b) / 2, "zoom": a + 0.35, "keyword": a + 0.12}[it["type"]]
         cand.append((min(t, dur - 0.1), f"{LABEL[it['type']]} {it['id']}", it["type"]))
     cand.sort(key=lambda c: (PRIORITY[c[2]], c[0]))
     picked = [(*start, "")] + cand[:limit - 1]  # der Anfang (Hook) immer

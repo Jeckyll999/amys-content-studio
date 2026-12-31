@@ -9,7 +9,9 @@ Gespeichert in projects/<name>/highlights.json, bezogen auf Wort-Indizes des Tra
      {"id": "k1", "type": "keyword", "from": 30, "to": 30},
      {"id": "z1", "type": "zoom",    "from": 41, "to": 46, "mode": "punch"},   # mode: punch | push
      {"id": "r1", "type": "broll",   "from": 50, "to": 55, "query": "Kaffee Büro", "lang": "de",
-      "media": "pixabay-123456", "mode": "full"}                                 # mode: full | card
+      "media": "pixabay-123456", "mode": "full"},                                # mode: full | card
+     {"id": "a1", "type": "animation", "from": 60, "to": 62, "template": "hashtag-pille", "text": "hallo Amy?",
+      "mode": "full", "length": null, "vars": {}}                               # siehe animationen.py
    ]}
 
 Wer sie erzeugt:
@@ -64,8 +66,8 @@ def load(proj: Project) -> dict:
     return read_json(proj.path("highlights.json"), {"source": "none", "items": []})
 
 
-TYPES = ("bullet", "keyword", "zoom", "broll")
-PREFIX = {"bullet": "b", "keyword": "k", "zoom": "z", "broll": "r"}
+TYPES = ("bullet", "keyword", "zoom", "broll", "animation")
+PREFIX = {"bullet": "b", "keyword": "k", "zoom": "z", "broll": "r", "animation": "a"}
 
 
 def save(proj: Project, data: dict) -> None:
@@ -85,6 +87,14 @@ def save(proj: Project, data: dict) -> None:
             used.add(it["id"])
     data["items"].sort(key=lambda it: (it["from"], TYPES.index(it["type"])))
     write_json(proj.path("highlights.json"), data)
+
+
+def _length(ln) -> float | None:
+    """Sekunden (0,5–30) oder None = automatisch."""
+    try:
+        return round(min(max(float(ln), 0.5), 30.0), 2) if ln not in (None, "", "auto") else None
+    except (TypeError, ValueError):
+        return None
 
 
 def clean_items(items: list, n_words: int) -> list[dict]:
@@ -115,13 +125,22 @@ def clean_items(items: list, n_words: int) -> list[dict]:
             # Länge der Einblendung: None = automatisch (gesprochene Stelle, Grenzen der Gestaltung),
             # "clip" = ganzer Clip, Zahl = so viele Sekunden (höchstens so lang wie der Clip)
             ln = it.get("length")
-            if ln == "clip":
-                c["length"] = "clip"
-            else:
+            c["length"] = "clip" if ln == "clip" else _length(ln)
+        if it["type"] == "animation":
+            from . import animationen
+            t = animationen.template(it.get("template")) or next(iter(animationen.templates()), None)
+            if not t:
+                continue
+            c["template"] = t["id"]
+            c["text"] = str(it.get("text") or "").replace(chr(10), " ").strip()[:60]
+            c["mode"] = "overlay" if it.get("mode") == "overlay" else "full"
+            c["length"] = _length(it.get("length"))
+            c["vars"] = animationen.clean_vars(t, it.get("vars"))
+            for ax, lim in (("x", 500), ("y", 900)):  # Verschiebung in px gegenüber der automatischen Lage
                 try:
-                    c["length"] = round(min(max(float(ln), 0.5), 30.0), 2) if ln not in (None, "", "auto") else None
+                    c[ax] = int(min(max(float(it.get(ax) or 0), -lim), lim))
                 except (TypeError, ValueError):
-                    c["length"] = None
+                    c[ax] = 0
         out.append(c)
     return out
 
@@ -243,7 +262,8 @@ def find_bullets(words: list[dict]) -> list[dict]:
 def find_keywords(words: list[dict], min_gap: float = 2.5) -> list[dict]:
     """Zahlen und Signalwörter, höchstens eins pro Satz und mit Abstand; sonst lange Wörter in ruhigen Passagen."""
     scored = []
-    for w in words:
+    for pos, w in enumerate(words):
+        w = {**w, "pos": pos}  # Position in der übergebenen (gefilterten) Liste, nicht der Transkript-Index "i"
         t = norm(w["text"])
         if not t or t in STOP:
             continue
@@ -261,7 +281,7 @@ def find_keywords(words: list[dict], min_gap: float = 2.5) -> list[dict]:
         near = min((abs(w["start"] - c["start"]) for c in chosen), default=99)
         if near >= (min_gap if score >= 2 else 5.0):
             chosen.append(w)
-    return [{"type": "keyword", "from": w["i"], "to": w["i"]} for w in sorted(chosen, key=lambda w: w["i"])]
+    return [{"type": "keyword", "from": w["pos"], "to": w["pos"]} for w in sorted(chosen, key=lambda w: w["pos"])]
 
 
 def find_zooms(words: list[dict], bullets: list[dict], keywords: list[dict], min_gap: float = 3.5) -> list[dict]:
@@ -380,7 +400,7 @@ def warnings(items: list[dict], words: list[dict], out_words: list[dict], hook: 
         end = hook_end(hook, out_words, duration or (out_words[-1]["end"] if out_words else 5.0))
         for it in items:
             d = tl[it["id"]]
-            if it["type"] in ("bullet", "broll") and d["t"] is not None and d["t"] < end:
+            if it["type"] in ("bullet", "broll", "animation") and d["t"] is not None and d["t"] < end:
                 out.append(f"{it['id']} beginnt bei {d['t']:.1f} s, während noch der Hook steht (bis {end:.1f} s)")
     for it in items:
         d = tl[it["id"]]
@@ -398,11 +418,27 @@ def warnings(items: list[dict], words: list[dict], out_words: list[dict], hook: 
                 out.append(f"{it['id']}: B-Roll ohne Clip und ohne Suchbegriff")
             elif it.get("media") and not media.find("broll", it["media"]) and not re.fullmatch(r"pixabay-\d+", it["media"]):
                 out.append(f"{it['id']}: Clip {it['media']} ist nicht in der Bibliothek")
+        if it["type"] == "animation":
+            from . import animationen
+            if not animationen.template(it.get("template")):
+                out.append(f"{it['id']}: Animation '{it.get('template')}' gibt es nicht (pipeline/anim)")
+            elif not (it.get("text") or "").strip():
+                out.append(f"{it['id']}: Animation ohne eigenen Text – zeigt den Beispieltext der Vorlage")
+            elif len(it["text"]) > 24:
+                out.append(f"{it['id']}: Animations-Text {len(it['text'])} Zeichen – kurz (bis ~20) bleibt er groß")
         if it["type"] == "zoom" and span > 6:
             out.append(f"{it['id']}: Zoom über {span:.1f} s – Punch-ins wirken auf kurzen Stellen (1–4 s)")
     # Überschneidungen von Elementen, die das Bild belegen
-    busy = sorted((tl[it["id"]]["t"], tl[it["id"]]["t_end"], it["id"]) for it in items
-                  if it["type"] in ("bullet", "broll") and tl[it["id"]]["t"] is not None)
+    def shown_end(it):  # Animationen stehen so lange, wie sie dauern, nicht nur über die gesprochenen Wörter
+        d = tl[it["id"]]
+        if it["type"] != "animation":
+            return d["t_end"]
+        from . import animationen
+        t = animationen.template(it.get("template")) or {}
+        return max(d["t_end"], d["t"] + (it.get("length") or t.get("duration", 0)))
+
+    busy = sorted((tl[it["id"]]["t"], shown_end(it), it["id"]) for it in items
+                  if it["type"] in ("bullet", "broll", "animation") and tl[it["id"]]["t"] is not None)
     for (a0, a1, ida), (b0, b1, idb) in zip(busy, busy[1:]):
         if b0 < a1:
             out.append(f"{ida} und {idb} überschneiden sich ({b0:.1f}–{a1:.1f} s)")

@@ -9,6 +9,7 @@
     python -m pipeline highlights NAME [--auto | --set DATEI.json] [--json]
     python -m pipeline hook NAME "Titel mit *Akzent*" [--sub "Untertitel"] [--dauer 3.5|auto] [--weg]
     python -m pipeline broll-search "Suchbegriff" [--lang de|en] [--n 12] [--need 3] [--out bild.jpg]
+    python -m pipeline broll-add DATEI [--title T] [--license L]  # eigenes Video/Bild als B-Roll (Bild -> 8-s-Clip)
     python -m pipeline broll NAME                                 # ausgewählte Clips laden, fehlende suchen
     python -m pipeline design NAME [--style ID] [--font ID] [--set bereich.wert=X ...] [--reset bereich] [--auto-grade]
     python -m pipeline check NAME [--at 1.5,7,12]                 # Kontrollbilder der fertigen Komposition
@@ -77,6 +78,14 @@ def _print_highlights(proj: Project) -> None:
             extra = f" {it.get('query')!r} -> {it.get('media') or 'noch kein Clip'}" + (f" ({it['mode']})" if it.get("mode") else "")
             if it.get("length"):
                 extra += " [ganzer Clip]" if it["length"] == "clip" else f" [{it['length']} s]"
+        elif it["type"] == "animation":
+            extra = f" {it.get('template')}: {it.get('text')!r} ({'über dem Video' if it.get('mode') == 'overlay' else 'Vollbild'})"
+            if it.get("length"):
+                extra += f" [{it['length']} s]"
+            if it.get("vars"):
+                extra += " " + ", ".join(f"{k}={v}" for k, v in it["vars"].items())
+            if it.get("x") or it.get("y"):
+                extra += f" verschoben x={it.get('x') or 0:+d} y={it.get('y') or 0:+d} px"
         print(f"  {t}  {it['id']:4s} {it['type']:8s}{extra}  <- {it['spoken'][:60]}")
     for w in hl.warnings(data["items"], words, out_words, hook, edit.get("duration")):
         print(f"  Hinweis: {w}")
@@ -191,6 +200,9 @@ def main() -> None:
     p.add_argument("--dauer", default="auto", help="Sekunden oder 'auto' (bis zum Ende des ersten Satzes)")
     p.add_argument("--weg", action="store_true", help="Hook entfernen")
     p = sub.add_parser("broll"); p.add_argument("name")
+    p = sub.add_parser("broll-add", help="eigenes Video oder Bild als B-Roll in die Bibliothek")
+    p.add_argument("file", type=Path); p.add_argument("--title", default="")
+    p.add_argument("--license", default="Eigene Aufnahme", help="Quelle/Lizenz (Standard: Eigene Aufnahme)")
     p = sub.add_parser("broll-search"); p.add_argument("query")
     p.add_argument("--lang", default="de", choices=("de", "en")); p.add_argument("--n", type=int, default=12)
     p.add_argument("--need", type=float, default=0.0, help="Mindestlänge des Clips in Sekunden")
@@ -311,6 +323,13 @@ def main() -> None:
 
         for it, clip in hl.fill_broll(_project(a.name)):
             print(f"  {it['id']}: {it.get('query', '')!r} -> {clip['id'] + ' (' + clip['title'] + ')' if clip else 'nichts gefunden'}")
+    elif a.cmd == "broll-add":
+        from . import media
+
+        if not a.file.is_file():
+            sys.exit(f"Datei nicht gefunden: {a.file}")
+        e = media.add_own_broll(a.file, (a.title or a.file.stem).strip()[:80], a.license.strip()[:200])
+        print(f"  {e['id']}  {e['source']}  {e['width']}x{e['height']}  {e['duration']:.1f}s  – in highlights.json als \"media\" eintragen")
     elif a.cmd == "broll-search":
         from . import media
 

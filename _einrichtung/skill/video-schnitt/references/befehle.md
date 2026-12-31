@@ -32,6 +32,7 @@ Alle Befehle aus `{{STUDIO}}` mit `.\.venv\Scripts\python.exe -m pipeline …`
 | `hook NAME "Titel mit *Akzent*" [--sub "Untertitel"] [--dauer 3.5\|auto]` | Hook-Titel am Anfang setzen (`hook NAME` zeigt ihn, `--weg` entfernt ihn) | sofort |
 | `highlights NAME --auto` | einfache Regel-Vorschläge (Notlösung, findet in freier Rede wenig) | sofort |
 | `broll-search "begriff" --lang en --need 3 [--n 12] [--out bild.jpg]` | Pixabay-Treffer + Kontaktbogen | Sekunden |
+| `broll-add DATEI [--title T] [--license L]` | Eigenes Video/Bild der Person als B-Roll in die Bibliothek (Bild → 8-s-Clip mit sanftem Zoom; Lizenz Standard „Eigene Aufnahme“). ID dann als `media` in highlights.json; Bilder als Einblendung mit `"mode": "card"` | Sekunden |
 | `broll NAME` | ausgewählte `pixabay-…`-Clips laden, Stellen ohne Clip automatisch füllen | je Clip ~10 s |
 | `design NAME` | aktuelle Gestaltung anzeigen | sofort |
 | `design NAME --style ID --font ID --set bereich.wert=X --reset bereich --auto-grade` | Gestaltung ändern | sofort |

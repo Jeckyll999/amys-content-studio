@@ -125,7 +125,8 @@ Tempo nehmen (Wert `max_gap` bei `ref show`).
 Das ist der Teil, der ein Reel lebendig macht, und er verlangt Verständnis des Inhalts. Lies
 `references/hervorhebungen.md` (Regeln, Tempo, JSON-Format). Kurz: Bullet Points nur für echte Kernaussagen
 oder Aufzählungen, Schlüsselwörter für Zahlen und starke Wörter, Zooms auf Pointen, B-Roll dort, wo etwas
-Konkretes gesagt wird, das man zeigen kann. Mit Referenz das Tempo aus `ref show` übernehmen.
+Konkretes gesagt wird, das man zeigen kann, und sparsam (1–2 pro Video) eine Animation (`animation`, z. B.
+Hashtag wird Pille) für ein Motto oder Schlagwort. Mit Referenz das Tempo aus `ref show` übernehmen.
 
 Erst `highlights <name> --json` lesen (vielleicht gibt es schon Einträge der Person), dann die komplette Liste
 als Datei schreiben (in deinen Scratchpad-Ordner, mit dem Write-Werkzeug oder Python – **nicht** mit PowerShell

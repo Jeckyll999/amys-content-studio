@@ -11,10 +11,11 @@ Sag deinem Claude Code einfach:
 
 > Klone https://github.com/Jeckyll999/amys-content-studio nach `C:\Content Studio` und richte es ein.
 
-Claude lädt das Repo, führt `einrichten.ps1` aus und fragt nach, falls Python, Node.js oder ffmpeg fehlen.
+Claude lädt das Repo, führt `einrichten.ps1` (Windows) oder `einrichten.sh` (Mac) aus und fragt nach, falls
+Programme fehlen. Auf dem Mac einen anderen Zielordner nennen, z. B. `~/Content Studio`.
 Danach Claude Code einmal neu starten – dann kennt es den Skill **video-schnitt**.
 
-Ohne Claude:
+Ohne Claude (Windows):
 
 ```powershell
 git clone https://github.com/Jeckyll999/amys-content-studio "C:\Content Studio"
@@ -22,12 +23,21 @@ cd "C:\Content Studio"
 powershell -ExecutionPolicy Bypass -File einrichten.ps1 -Installieren
 ```
 
-(`-Installieren` holt fehlende Programme über winget.) Die erste Einrichtung dauert 10–20 Minuten
+Ohne Claude (Mac, Apple Silicon; braucht [Homebrew](https://brew.sh)):
+
+```bash
+brew install node ffmpeg uv
+git clone https://github.com/Jeckyll999/amys-content-studio ~/"Content Studio"
+cd ~/"Content Studio"
+zsh einrichten.sh
+```
+
+(`-Installieren` holt unter Windows fehlende Programme über winget.) Die erste Einrichtung dauert 10–20 Minuten
 (PyTorch und weitere Pakete, mehrere GB).
 
 ## Voraussetzungen
 
-- Windows 10 oder 11, etwa 10 GB freier Speicher
+- Windows 10/11 oder ein Mac mit Apple Silicon, etwa 10 GB freier Speicher
 - Claude Code (Desktop-App oder Terminal)
 - Empfohlen: NVIDIA-Grafikkarte – ohne läuft alles auf dem Prozessor, nur langsamer
 
@@ -35,10 +45,15 @@ powershell -ExecutionPolicy Bypass -File einrichten.ps1 -Installieren
 
 - Rohvideo in `raw footage` legen und Claude sagen: **„Schneide mir das Video zu einem Reel.“**
   Gern mit Wünschen („girly, rosa-beige“, „wie dieses Reel: <Link>“, „ohne Rückfragen“).
-- Content Studio öffnen: Doppelklick auf **`Content Studio starten.cmd`** → http://127.0.0.1:8765
+- Content Studio öffnen: Doppelklick auf **`Content Studio starten.cmd`** (Mac: **`Content Studio starten.command`**) → http://127.0.0.1:8765
+- Eigene Videos und Bilder als B-Roll: im Reiter „Hervorhebungen“ beim Wählen eines Clips hochladen.
 - Fertige Videos landen in `export`.
 - Für die B-Roll-Suche: kostenlosen Schlüssel von https://pixabay.com/api/docs/ in `.env` eintragen
   (`PIXABAY_API_KEY=…`).
+
+**Auf dem Mac anders:** Texte in Referenzvideos werden nicht erkannt (das nutzt die Texterkennung von Windows), und
+einzelne Befehlsbeispiele im Skill sind noch für PowerShell geschrieben. HEIC-Fotos lassen sich nur auf dem Mac
+hochladen, unter Windows bitte als JPG.
 
 Mehr in [ANLEITUNG.md](ANLEITUNG.md).
 

@@ -11,6 +11,10 @@ Antworten, Zwischenmeldungen und alle angelegten Texte auf Deutsch.
 
 ## 1. Ist alles eingerichtet?
 
+**Auf dem Mac** gilt statt der Windows-Befehle unten: `zsh einrichten.sh` (braucht Node.js, ffmpeg und uv; fehlen
+sie, die Person fragen, ob `brew install node ffmpeg uv` laufen darf), Python liegt in `.venv/bin/python`, gestartet
+wird mit `Content Studio starten.command`. PowerShell-Beispiele im Skill sinngemäß in zsh übertragen.
+
 Eingerichtet ist es, wenn `.venv\Scripts\python.exe` und `node_modules\.bin\hyperframes.cmd` existieren und der
 Skill unter `~\.claude\skills\video-schnitt` liegt. Fehlt etwas oder bittet die Person darum („richte das ein“,
 „mach das startklar“):

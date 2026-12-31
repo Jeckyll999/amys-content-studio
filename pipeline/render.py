@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
+import sys
 from pathlib import Path
 from typing import Callable
 
@@ -32,6 +34,12 @@ def render(proj: Project, quality: str = "standard", out: Path | None = None,
     out = Path(out) if out else EXPORT / f"{proj.name}.mp4"
     raw = proj.path("render_raw.mp4")
     cmd = [str(HYPERFRAMES), "render", "-o", str(raw), "--fps", str(OUT_FPS), "-q", quality]
+    # Mac mit 8 GB: HyperFrames schaltet sonst in den Sparmodus (1 Worker) – getestet: 3 Worker + GPU-Encoding
+    # ist gut doppelt so schnell bei gleichem Bild. --browser-gpu: die automatische GPU-Erkennung fällt sonst auf
+    # Software-Rendering zurück, dann kostet der Farblook ~4x so viel Zeit (Test: 70 s -> 19 s, Bild gleich).
+    # Auf dem Mac an, sonst aus (dort wählt HyperFrames passend selbst). CS_RENDER_FAST=1 / 0 erzwingt es.
+    if os.environ.get("CS_RENDER_FAST", "1" if sys.platform == "darwin" else "0") != "0":
+        cmd += ["--no-low-memory-mode", "-w", os.environ.get("CS_RENDER_WORKERS", "3"), "--gpu", "--browser-gpu"]
     print("  $", " ".join(cmd), flush=True)
     p = subprocess.Popen(cmd, cwd=proj.hf_dir, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                          text=True, encoding="utf-8", errors="replace")

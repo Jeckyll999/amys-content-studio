@@ -27,7 +27,7 @@ from pathlib import Path
 from .common import ASSETS, OUT_FPS, OUT_H, OUT_W, ROOT, STYLES, Project, read_json, write_json
 from . import grade
 from . import highlights as hl
-from . import bausteine, cinema, cutout, media
+from . import animationen, bausteine, cinema, cutout, media
 
 GSAP_LOCAL = ROOT / "node_modules" / "gsap" / "dist" / "gsap.min.js"
 HF_RUNTIME = ROOT / "node_modules" / "hyperframes" / "dist" / "hyperframe.runtime.iife.js"  # Farbkorrektur in der Vorschau
@@ -100,6 +100,7 @@ FRAME_DEFAULTS = {"enabled": False, "width": 0.89, "height": 0.62, "y": 0.49, "r
 SOUND_DEFAULTS = {
     "enabled": True, "sfx_level": -4.0,
     "sfx_broll": "whoosh", "sfx_bullet": "pop", "sfx_zoom": "none", "sfx_keyword": "none", "sfx_hook": "none",
+    "sfx_animation": "auto",  # auto = Töne, die die Animation vorsieht (z. B. Tippen + Pop); sonst eine Gruppe beim Höhepunkt
     "music": None, "music_level": -18.0, "music_fade_out": 1.5,
 }
 
@@ -648,16 +649,6 @@ def plan_highlights(edit: dict, style: dict, items: list[dict] | None, hook: dic
 
     hook_plan = plan_hook(hook, style["hook"], edit, style["fonts"], zooms, style["caption"]["y"] * OUT_H, geom)
 
-    # Untertitel-Pausen während Karten und Hook; dicht aufeinander folgende zusammenfassen (kein Flackern)
-    hides = []
-    for b in sorted(bullets + ([hook_plan] if hook_plan else []), key=lambda x: x["start"]):
-        if not b["hide"]:
-            continue
-        if hides and b["start"] - hides[-1][1] < 0.6:
-            hides[-1][1] = max(hides[-1][1], b["end"])
-        else:
-            hides.append([b["start"], b["end"]])
-
     jumps = []
     for k, s in enumerate(edit.get("segments") or []):
         ox, oy = _origin(s)
@@ -700,7 +691,25 @@ def plan_highlights(edit: dict, style: dict, items: list[dict] | None, hook: dic
                            "media_start": ms, "pos": object_position(clip, broll_box(R, mode, geom)),
                            "top": round(place_broll_card(R, edit, start, geom)) if mode == "card" else None})
 
+    anims = plan_animations(edit, tl, zooms, brolls, style["caption"]["y"] * OUT_H, geom)
+
+    # Untertitel-Pausen während Karten, Animationen und Hook; dicht aufeinander folgende zusammenfassen (kein Flackern)
+    hides = []
+    for b in sorted(bullets + anims + ([hook_plan] if hook_plan else []), key=lambda x: x["start"]):
+        if not b["hide"]:
+            continue
+        if hides and b["start"] - hides[-1][1] < 0.6:
+            hides[-1][1] = max(hides[-1][1], b["end"])
+        else:
+            hides.append([b["start"], b["end"]])
+
     events = [(b["start"], "broll") for b in brolls] + [(b["start"] + 0.15, "bullet") for b in bullets]
+    for a in anims:  # Töne der Animation (auto) oder eine gewählte Gruppe beim Höhepunkt
+        for snd in a.pop("_sounds"):
+            if style["sound"]["sfx_animation"] == "auto":
+                events.append((a["start"] + snd["at"], "animation", snd["group"], snd.get("max")))
+            elif snd.get("main"):
+                events.append((a["start"] + snd["at"], "animation"))
     events += [(z["start"], "zoom") for z in zooms]
     if E["enabled"]:
         events += [(it["start"], "keyword") for it in tl if it["type"] == "keyword"]
@@ -708,7 +717,48 @@ def plan_highlights(edit: dict, style: dict, items: list[dict] | None, hook: dic
         events.append((0.05, "hook"))
     sfx, music = plan_sound(edit, style["sound"], events)
     return {"keywords": keywords, "bullets": bullets, "zooms": zooms, "jumps": jumps, "hides": hides,
-            "brolls": brolls, "sfx": sfx, "music": music, "frame": geom, "hook": hook_plan}
+            "brolls": brolls, "anims": anims, "sfx": sfx, "music": music, "frame": geom, "hook": hook_plan}
+
+
+def plan_animations(edit: dict, tl: list[dict], zooms: list[dict], brolls: list[dict], cap_y: float,
+                    geom: dict | None) -> list[dict]:
+    """Animationen (pipeline/anim): ab dem ersten gesprochenen Wort, so lange wie die Vorlage (oder eingestellt).
+    Vollbild verdeckt die Person, „über dem Video“ weicht dem Gesicht aus wie die Bullet-Karten."""
+    dur, out = edit["duration"], []
+    for a in sorted((it for it in tl if it["type"] == "animation"), key=lambda it: it["start"]):
+        t = animationen.template(a.get("template"))
+        if not t:
+            continue
+        start = max(0.0, a["start"] - 0.05)
+        end = min(start + (a.get("length") or t["duration"]), dur)
+        if out and start < out[-1]["end"] + 0.2:
+            continue  # überlappt die vorige Animation
+        if any(b["start"] - 0.05 <= start < b["end"] for b in brolls):
+            continue  # liegt in einer B-Roll
+        later = [b["start"] for b in brolls if b["start"] > start]
+        if later:
+            end = min(end, min(later) - 0.1)
+        if end - start < t.get("min_duration", 1.0):
+            continue
+        mode = "overlay" if a.get("mode") == "overlay" else "full"
+        if mode == "full":
+            cy, hide = OUT_H / 2, True
+        else:
+            top, hide = place_bullet({"y": 0.2, "position": "auto"}, edit, start, end, zooms, t["height"], cap_y, geom)
+            cy = top + t["height"] / 2
+        v = animationen.resolve_vars(t, a, mode)
+        ph = animationen.phases(t, v, end - start)
+        k = min(1.0, (end - start) / t["duration"])
+        sounds = []
+        for x in t.get("sounds", []):  # Zeitpunkte als Zahl (wird mitgestaucht) oder als Abschnitt des Ablaufs
+            at = ph.get(x["at"]) if isinstance(x["at"], str) else x["at"] * k
+            mx = ph["type1"] - ph["type0"] if x.get("max") == "type" and ph else x.get("max")
+            if at is not None:
+                sounds.append({**x, "at": at, "max": mx})
+        out.append({"id": a.get("id"), "template": t["id"], "start": round(start, 3), "end": round(end, 3),
+                    "mode": mode, "cy": round(cy + (a.get("y") or 0)), "x": a.get("x") or 0, "y": a.get("y") or 0, "hide": hide,
+                    "v": v, "ph": ph, "_sounds": sounds})
+    return out
 
 
 def _gain(db: float) -> float:
@@ -723,8 +773,9 @@ def plan_sound(edit: dict, S: dict, events: list[tuple[float, str]]) -> tuple[li
     dur, voice = edit["duration"], edit.get("voice_level", -24.0)
     lib = sorted(media.library("sfx"), key=lambda x: x["id"])
     sfx, turn, last = [], {}, -9.0
-    for t, kind in sorted(events):
-        group = S.get(f"sfx_{kind}") or "none"
+    for ev in sorted(events, key=lambda e: e[0]):
+        t, kind = ev[0], ev[1]  # (Zeit, Ereignis[, Gruppe, Höchstlänge]) – Gruppe/Länge von Animationen
+        group = (ev[2] if len(ev) > 2 else S.get(f"sfx_{kind}")) or "none"
         if group == "none" or t - last < 0.3:
             continue
         pool = [x for x in lib if x.get("group") == group] or [x for x in lib if x["id"] == group]
@@ -735,7 +786,7 @@ def plan_sound(edit: dict, S: dict, events: list[tuple[float, str]]) -> tuple[li
         snd = pool[turn.get(group, 0) % len(pool)]
         turn[group] = turn.get(group, 0) + 1
         start = max(0.0, t + 1 / OUT_FPS - snd.get("peak_t", 0.0))
-        length = min(snd["duration"], dur - start)
+        length = min(snd["duration"], dur - start, ev[3] if len(ev) > 3 and ev[3] else 99.0)
         if length < 0.05:
             continue
         sfx.append({"start": round(start, 3), "dur": round(length, 3), "file": snd["file"], "kind": kind,
@@ -806,6 +857,8 @@ __FONT_FACES__
   .br-card { left: __BR_X__px; top: __BR_Y__px; width: __BR_W__px; height: __BR_H__px; border-radius: 30px;
              box-shadow: 0 18px 50px rgba(0,0,0,0.45); }
   .br-wrap video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  #anims { position: absolute; inset: 0; z-index: 15; pointer-events: none; overflow: hidden; }
+  .an-wrap { position: absolute; inset: 0; opacity: 0; visibility: hidden; }
   #bullets { position: absolute; inset: 0; z-index: 20; pointer-events: none; overflow: visible; }
   .b-slot { position: absolute; left: 0; width: __W__px; height: 0; display: flex; justify-content: center;
             align-items: flex-start; overflow: visible; }
@@ -838,6 +891,7 @@ __FONT_FACES__
   .h-block.look-lines .h-line { background: __HOOK_BG__; padding: 0.02em 0.28em; border-radius: 0.14em; margin: 0.04em 0; }
   .h-block.look-plain { text-shadow: 0 4px 22px rgba(0,0,0,0.6), 0 2px 5px rgba(0,0,0,0.5); }
 __FX_CSS__
+__ANIM_CSS__
 </style>
 </head>
 <body>
@@ -854,6 +908,7 @@ __MEDIA__
   <div id="behind"></div>
 __CUTOUT__
   <div id="captions"></div>
+  <div id="anims"></div>
   <div id="bullets"></div>
   <div id="hook"></div>
 </div>
@@ -865,7 +920,8 @@ __CUTOUT__
   var tl = gsap.timeline({ paused: true });
   var FX = {};
   function covered(t) {  // Vollbild-B-Roll verdeckt die Person
-    return DATA.brolls.some(function (b) { return b.mode !== "card" && b.start <= t && t < b.end; });
+    return DATA.brolls.some(function (b) { return b.mode !== "card" && b.start <= t && t < b.end; }) ||
+           DATA.anims.some(function (a) { return a.mode === "full" && a.start <= t && t < a.end; });
   }
 __FX_JS__
   function el(tag, cls, text) {
@@ -911,6 +967,23 @@ __FX_JS__
       }
       tl.set(w, { autoAlpha: 0 }, b.end);
     }
+  });
+
+  // ---- Animationen (pipeline/anim): je Einblendung eine eigene Ebene, die Vorlage zeichnet hinein
+  var ANIM = {};
+__ANIM_JS__
+  var anRoot = document.getElementById("anims");
+  DATA.anims.forEach(function (a, i) {
+    var f = ANIM[a.template];
+    if (!f) return;
+    var w = el("div", "an-wrap an-" + a.mode);
+    w.id = "an-" + i;
+    w.dataset.item = a.id || "";
+    w.dataset.cy0 = a.cy - (a.y || 0);  // Lage ohne Verschiebung (Board: Schieberegler zeigen sofort)
+    anRoot.appendChild(w);
+    tl.fromTo(w, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.001, immediateRender: false }, a.start);
+    tl.fromTo(w, { autoAlpha: 1 }, { autoAlpha: 0, duration: 0.001, immediateRender: false }, a.end);
+    f({ tl: tl, layer: w, t0: a.start, t1: a.end, v: a.v, mode: a.mode, cy: a.cy, x: a.x, ph: a.ph, el: el, W: __W__, H: __H__ });
   });
 
   // ---- Untertitel
@@ -1183,9 +1256,13 @@ def build_html(edit: dict, style: dict, mode: str = "render", still: float | Non
             "brolls": [{"start": b["start"], "end": b["end"], "mode": b["mode"]} for b in plan["brolls"]],
             "box": {"cx": round(cx), "y": round(cap["y"] * OUT_H)},
             "hook": plan["hook"], "hookStyle": {"look": H["look"], "animation": H["animation"]},
+            "anims": [{k: a[k] for k in ("id", "template", "start", "end", "mode", "cy", "x", "y", "v", "ph")} for a in plan["anims"]],
             "fxParams": (fx or {}).get("params", {})}
     faces = "\n".join(_font_face(n, fonts[k]) for n, k in (("CapFont", "cap"), ("KwFont", "kw"), ("BulletFont", "bullet"),
                                                            ("HookFont", "hook"), ("HookSubFont", "hook_sub")))
+    used_anims = {a["template"]: animationen.template(a["template"]) for a in plan["anims"]}
+    for tid, t in used_anims.items():
+        faces += "\n" + _font_face(f"Anim-{tid}", font_by_id(t["font"]))
     fg = plan["frame"]
     bg_img = background_image(style)
     media_frame, media_rest = media_html(plan, mode, still, grade.attr(G) if G["broll"] else "")
@@ -1225,6 +1302,8 @@ def build_html(edit: dict, style: dict, mode: str = "render", still: float | Non
                       if cutout and fx and "cutout" in fx.get("needs", []) and still is None else "",
         "__FX_CSS__": f"  /* Effekt {fx['id']} */ {fx.get('css', '')}" if fx else "",
         "__FX_JS__": bausteine.effect_script(fx) if fx else "",
+        "__ANIM_JS__": "\n".join(animationen.script(t) for t in used_anims.values()),
+        "__ANIM_CSS__": "\n".join(f"  /* Animation {tid} */ {t.get('css', '')}" for tid, t in used_anims.items()),
     }
     html = HTML
     for k, v in repl.items():
@@ -1286,7 +1365,9 @@ def compose(proj: Project, style_id: str | None = None, progress=None) -> Path:
     base_src = cinema.bake(proj, style["cinema"], progress=progress)
     _link_or_copy(base_src, hf / "assets" / "base.mp4")
     shutil.copy2(GSAP_LOCAL, hf / "assets" / "gsap.min.js")
-    for font in {f["file"]: f for f in style["fonts"].values()}.values():
+    anim_fonts = [font_by_id(t["font"]) for t in (animationen.template(it.get("template")) for it in items
+                                                   if it["type"] == "animation") if t]
+    for font in {f["file"]: f for f in [*style["fonts"].values(), *anim_fonts]}.values():
         font_dst = hf / "assets" / font["file"]
         font_dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(ASSETS / font["file"], font_dst)
@@ -1333,7 +1414,7 @@ def compose(proj: Project, style_id: str | None = None, progress=None) -> Path:
                  else f"B-Roll in der Gestaltung ausgeschaltet ({kinds.get('broll', 0)} Stellen werden nicht gezeigt)")
     print(f"  Komposition mit Stil '{style['name']}' und Schrift '{style['font']['family']}'"
           f" – {hook_txt}, {kinds.get('bullet', 0)} Bullet Points, {kinds.get('keyword', 0)} Schlüsselwörter,"
-          f" {kinds.get('zoom', 0)} Zooms, {broll_txt},"
+          f" {kinds.get('zoom', 0)} Zooms, {broll_txt}, {len(plan['anims'])}/{kinds.get('animation', 0)} Animationen,"
           f" {len(plan['sfx'])} Effekte, Musik: {'ja' if plan['music'] else 'nein'},"
           f" Filter: {grade.LOOK_BY_ID.get(style['grade']['look'], {}).get('name', '–')},"
           f" Cinematic Effects: {', '.join(f'{cinema.NAMES[i]} {round(v * 100)} %' for i, v in act.items()) or 'keine'}")

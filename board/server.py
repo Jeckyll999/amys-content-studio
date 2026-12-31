@@ -6,6 +6,7 @@ API:      /api/...               JSON für die Oberfläche
 """
 from __future__ import annotations
 
+import asyncio
 import re
 import shutil
 from pathlib import Path
@@ -286,6 +287,14 @@ def effects() -> list[dict]:
     """Effekte aus HyperFrames-Bausteinen (pipeline/fx)."""
     from pipeline import bausteine
     return [{k: e.get(k) for k in ("id", "kind", "name", "description", "source", "license", "needs")} for e in bausteine.effects()]
+
+
+@app.get("/api/animations")
+def animations() -> list[dict]:
+    """Animations-Vorlagen (pipeline/anim) mit ihren einstellbaren Werten."""
+    from pipeline import animationen
+    return [{k: t.get(k) for k in ("id", "name", "description", "license", "duration", "vars")}
+            for t in animationen.templates()]
 
 
 @app.get("/api/fonts")
@@ -598,9 +607,10 @@ def media_openverse_add(body: dict = Body(...)) -> dict:
 @app.post("/api/media/upload")
 async def media_upload(file: UploadFile = File(...), kind: str = Form(...), title: str = Form(""),
                        license: str = Form(""), group: str = Form("other")) -> dict:
-    """Eigene Audiodatei, LUT oder Hintergrundbild übernehmen. Die Lizenzangabe ist Pflicht (wird im Manifest festgehalten)."""
-    if kind not in ("sfx", "music", "lut", "background"):
-        raise HTTPException(400, "Art muss Effekt, Musik, LUT oder Hintergrund sein")
+    """Eigene Audiodatei, LUT, Hintergrundbild oder B-Roll (Video oder Bild) übernehmen. Die Lizenzangabe ist Pflicht
+    (wird im Manifest festgehalten)."""
+    if kind not in ("sfx", "music", "lut", "background", "broll"):
+        raise HTTPException(400, "Art muss Effekt, Musik, LUT, Hintergrund oder B-Roll sein")
     if len(license.strip()) < 3:
         raise HTTPException(400, "Bitte angeben, woher die Datei stammt und dass du sie kommerziell nutzen darfst")
     fname = Path(file.filename or "audio.mp3").name
@@ -608,6 +618,8 @@ async def media_upload(file: UploadFile = File(...), kind: str = Form(...), titl
         raise HTTPException(400, "Bitte eine .cube-Datei (3D-LUT) hochladen")
     if kind == "background" and Path(fname).suffix.lower() not in media.IMAGE_EXT:
         raise HTTPException(400, "Bitte ein Bild hochladen (jpg, png oder webp)")
+    if kind == "broll" and Path(fname).suffix.lower() not in (media.OWN_VIDEO_EXT | media.IMAGE_EXT | media.HEIC_EXT):
+        raise HTTPException(400, "Bitte ein Video (mp4, mov …) oder ein Bild (jpg, png, webp, heic) hochladen")
     if kind in ("sfx", "music") and Path(fname).suffix.lower() not in AUDIO_EXT:
         raise HTTPException(400, "Bitte eine Audiodatei hochladen (mp3, wav, m4a, ogg, flac …)")
     import tempfile
@@ -616,7 +628,14 @@ async def media_upload(file: UploadFile = File(...), kind: str = Form(...), titl
         with tmp.open("wb") as fh:
             shutil.copyfileobj(file.file, fh, length=1 << 20)
         name = (title or Path(fname).stem).strip()[:80]
-        if kind == "background":
+        if kind == "broll":
+            if tmp.stat().st_size > 1.5e9:
+                raise HTTPException(400, "Datei ist zu groß (höchstens 1,5 GB)")
+            try:
+                e = await asyncio.to_thread(media.add_own_broll, tmp, name, license.strip()[:200])
+            except ValueError as err:
+                raise HTTPException(400, str(err)) from err
+        elif kind == "background":
             if tmp.stat().st_size > 40e6:
                 raise HTTPException(400, "Bild ist zu groß (höchstens 40 MB)")
             try:

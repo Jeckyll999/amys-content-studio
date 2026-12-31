@@ -427,6 +427,9 @@ const CONTROLS = {
     { key: "sfx_zoom", label: "Bei Zoom", type: "select", options: () => groupOptions(), play: (v, b) => playGroup(v, b) },
     { key: "sfx_keyword", label: "Bei Schlüsselwort", type: "select", options: () => groupOptions(), play: (v, b) => playGroup(v, b) },
     { key: "sfx_hook", label: "Beim Hook-Titel", type: "select", options: () => groupOptions(), play: (v, b) => playGroup(v, b) },
+    { key: "sfx_animation", label: "Bei Animation", type: "select",
+      options: () => [["auto", "Wie die Animation vorsieht (Tippen + Pop)"], ...groupOptions()],
+      play: (v, b) => v !== "auto" && playGroup(v, b) },
     { key: "sfx_level", label: "Lautstärke (zur Stimme)", type: "range", min: -24, max: 0, step: 1, fmt: (v) => dB(v) },
     { group: "Musik" },
     { key: "music", label: "Musikstück", type: "select", options: () => musicOptions(), play: (v, b) => playMedia("music", v, b) },
@@ -816,7 +819,7 @@ async function wordClick(e, w) {
 
 // ------------------------------------------------------------------ Hervorhebungen
 
-const HL_NAMES = { bullet: "Bullet Point", keyword: "Schlüsselwort", zoom: "Zoom", broll: "B-Roll" };
+const HL_NAMES = { bullet: "Bullet Point", keyword: "Schlüsselwort", zoom: "Zoom", broll: "B-Roll", animation: "Animation" };
 const SRC_NAMES = { auto: "automatisch vorgeschlagen", claude: "von Claude gesetzt", manual: "von Hand bearbeitet" };
 
 function renderHl() {
@@ -827,7 +830,7 @@ function renderHl() {
   const cnt = (t, one, many) => `<b>${n(t)}</b> ${n(t) === 1 ? one : many}`;
   $("#hlStats").innerHTML = `${cnt("bullet", "Bullet Point", "Bullet Points")} · ` +
     `${cnt("keyword", "Schlüsselwort", "Schlüsselwörter")} · ${cnt("zoom", "Zoom", "Zooms")} · ` +
-    `${cnt("broll", "B-Roll", "B-Rolls")}${src ? ` <span class="src">· ${src}</span>` : ""}`;
+    `${cnt("broll", "B-Roll", "B-Rolls")} · ${cnt("animation", "Animation", "Animationen")}${src ? ` <span class="src">· ${src}</span>` : ""}`;
   const missing = hls.filter((h) => h.type === "broll" && !h.media && h.query).length;
   $("#hlBrollAuto").hidden = !missing;
   $("#hlBrollAuto").textContent = missing === 1 ? "Fehlenden Clip suchen" : `${missing} fehlende Clips suchen`;
@@ -888,6 +891,7 @@ function hlItem(h) {
             <button class="btn small pick">Clip wählen …</button></div>
           <div class="clip-title"></div>
         </div></div>` : ""}
+    ${h.type === "animation" ? animEditHtml(h) : ""}
     <div class="spoken"></div>`;
   el.querySelector(".spoken").textContent = `„${h.spoken}“`;
   const change = (patch) => saveHighlights(state.detail.highlights.map((x) => (x.id === h.id ? { ...x, ...patch } : x)));
@@ -921,12 +925,102 @@ function hlItem(h) {
     el.querySelector(".pick").addEventListener("click", () => openBroll(h));
     el.querySelector(".br-thumb").addEventListener("click", () => openBroll(h));
   }
+  if (h.type === "animation") bindAnimEdit(el, h, change);
   el.querySelector(".jump").addEventListener("click", () => { if (h.t != null) P.seek(h.t - 0.3); });
   el.querySelector(".del").addEventListener("click", () =>
     saveHighlights(state.detail.highlights.filter((x) => x.id !== h.id)));
   el.addEventListener("mouseenter", () => focusWords(h, true));
   el.addEventListener("mouseleave", () => focusWords(h, false));
   return el;
+}
+
+// Animation: Vorlage, Text, Darstellung, Länge; weitere Werte der Vorlage (Icon, Farben …) aufklappbar
+const animTemplate = (id) => (state.anims || []).find((t) => t.id === id) || (state.anims || [])[0];
+function animEditHtml(h) {
+  const t = animTemplate(h.template);
+  if (!t) return `<div class="hint">Keine Animations-Vorlagen gefunden (pipeline/anim).</div>`;
+  const extra = t.vars.filter((v) => v.id !== "text");
+  return `<div class="an-edit">
+      <div class="hl-edit"><input class="txt an-text" type="text" maxlength="40" title="Text der Animation"></div>
+      <div class="hl-edit">
+        ${state.anims.length > 1 ? `<select class="an-tpl" title="Animation">${state.anims.map((a) =>
+          `<option value="${esc(a.id)}">${esc(a.name)}</option>`).join("")}</select>` : `<span class="an-name">${esc(t.name)}</span>`}
+        <select class="an-mode" title="Darstellung"><option value="full">Vollbild</option><option value="overlay">Über dem Video</option></select>
+        <select class="an-len" title="Wie lange die Animation zu sehen ist">
+          <option value="">Länge: ${de(t.duration)} s</option>
+          ${[2.5, 3, 3.5, 5, 6, 8].map((n) => `<option value="${n}">${de(n, n % 1 ? 1 : 0)} s</option>`).join("")}
+        </select></div>
+      <div class="an-pos">
+        <label><span>Links ↔ Rechts</span><input type="range" class="an-x" min="-500" max="500" step="5"><b class="an-xv"></b></label>
+        <label><span>Oben ↕ Unten</span><input type="range" class="an-y" min="-900" max="900" step="5"><b class="an-yv"></b></label>
+        <button type="button" class="btn small an-center" title="Zurück an die automatische Position">Position zurücksetzen</button>
+      </div>
+      <details class="an-more"><summary>Aussehen anpassen</summary><div class="an-vars">
+        ${extra.map((v) => `<label class="an-var"><span>${esc(v.label)}</span>${
+          v.type === "select" ? `<select data-var="${v.id}">${v.options.map(([k, l]) => `<option value="${esc(k)}">${esc(l)}</option>`).join("")}</select>`
+          : v.type === "color" ? `<input type="color" data-var="${v.id}">`
+          : v.type === "number" ? `<input type="number" data-var="${v.id}" min="${v.min ?? ""}" max="${v.max ?? ""}">`
+          : `<input type="text" data-var="${v.id}" maxlength="${v.max || 40}">`}</label>`).join("")}
+        <button type="button" class="btn small an-reset">Standard wiederherstellen</button>
+      </div></details></div>`;
+}
+
+function bindAnimEdit(el, h, change) {
+  const t = animTemplate(h.template);
+  if (!t) return;
+  const vars = h.vars || {};
+  const txt = el.querySelector(".an-text"), mode = el.querySelector(".an-mode"), len = el.querySelector(".an-len");
+  const textVar = t.vars.find((v) => v.id === "text");
+  txt.value = h.text || "";
+  txt.placeholder = textVar ? textVar.default : "";
+  txt.addEventListener("change", () => change({ text: txt.value }));
+  mode.value = h.mode || "full";
+  mode.addEventListener("change", () => change({ mode: mode.value }));
+  if (typeof h.length === "number" && ![...len.options].some((o) => Number(o.value) === h.length))
+    len.add(new Option(`${de(h.length)} s`, String(h.length)));
+  len.value = h.length == null ? "" : String(h.length);
+  len.addEventListener("change", () => change({ length: len.value === "" ? null : Number(len.value) }));
+  const tpl = el.querySelector(".an-tpl");
+  if (tpl) {
+    tpl.value = t.id;
+    tpl.addEventListener("change", () => change({ template: tpl.value, vars: {} }));
+  }
+  for (const inp of el.querySelectorAll("[data-var]")) {
+    const v = t.vars.find((x) => x.id === inp.dataset.var);
+    const def = h.mode === "overlay" && v.overlay != null ? v.overlay : v.default;
+    const cur = vars[v.id] ?? def;
+    inp.value = v.type === "color" && !/^#[0-9a-f]{6}$/i.test(cur) ? "#ffffff" : cur;
+    inp.addEventListener("change", () => change({ vars: { ...vars, [v.id]: v.type === "number" ? Number(inp.value) : inp.value } }));
+  }
+  el.querySelector(".an-reset").addEventListener("click", () => change({ vars: {} }));
+  // Position: Schieberegler verschieben die Animation in der Vorschau sofort, gespeichert wird beim Loslassen
+  const sx = el.querySelector(".an-x"), sy = el.querySelector(".an-y");
+  const label = (n, neg, pos0) => (n ? `${Math.abs(n)} px ${n < 0 ? neg : pos0}` : "Mitte");
+  const show = () => {
+    el.querySelector(".an-xv").textContent = label(Number(sx.value), "links", "rechts");
+    el.querySelector(".an-yv").textContent = Number(sy.value) ? label(Number(sy.value), "höher", "tiefer") : "automatisch";
+  };
+  sx.value = h.x || 0;
+  sy.value = h.y || 0;
+  show();
+  const live = () => {  // Ebene dieser Animation in der Vorschau direkt verschieben; Endbild zeigen, wenn sie gerade nicht läuft
+    const w = P.doc?.querySelector(`.an-wrap[data-item="${h.id}"]`);
+    if (!w) return;
+    for (const slot of w.querySelectorAll(".hp-slot, [data-slot]")) {
+      slot.style.left = sx.value + "px";
+      slot.style.top = (Number(w.dataset.cy0) + Number(sy.value)) + "px";
+    }
+    if (getComputedStyle(w).visibility === "hidden" && h.t != null) {
+      P.pause();
+      P.seek(h.t + Math.min(3, (h.length || t.duration) - 0.4));
+    }
+  };
+  for (const s of [sx, sy]) {
+    s.addEventListener("input", () => { show(); live(); });
+    s.addEventListener("change", () => change({ x: Number(sx.value), y: Number(sy.value) }));
+  }
+  el.querySelector(".an-center").addEventListener("click", () => { sx.value = 0; sy.value = 0; show(); live(); change({ x: 0, y: 0 }); });
+  if (Object.keys(vars).length) el.querySelector(".an-more").open = true;
 }
 
 function focusWords(h, on) {
@@ -1012,6 +1106,13 @@ async function addHighlight(type) {
     item.query = d.words.slice(s.a, s.b + 1).map((w) => w.text.replace(/[.,;:!?„“"]/g, "")).slice(0, 4).join(" ");
     item.lang = d.lang || "de";
   }
+  if (type === "animation") {  // Startwert für den Text: die markierten Wörter (kurz) ohne Satzzeichen
+    const t = (state.anims || [])[0];
+    if (!t) { toast("Keine Animations-Vorlagen gefunden (pipeline/anim).", true); return; }
+    item.template = t.id;
+    item.text = d.words.slice(s.a, s.b + 1).map((w) => w.text.replace(/[.,;:!?„“"]/g, "")).slice(0, 3).join(" ").slice(0, 40);
+    item.mode = "full";
+  }
   state.hlSel = null;
   state.hlAnchor = null;
   await saveHighlights([...(d.highlights || []), item]);
@@ -1019,6 +1120,11 @@ async function addHighlight(type) {
     const added = state.detail.highlights.find((h) => h.type === "broll" && h.from === item.from && h.to === item.to);
     if (added) openBroll(added);
     return;
+  }
+  if (type === "animation") {  // Text gleich zum Ändern anbieten
+    const added = state.detail.highlights.find((h) => h.type === "animation" && h.from === item.from && h.to === item.to);
+    const el = added && [...$$("#hlList .hl-item.animation")].find((x) => x.querySelector(".spoken").textContent === `„${added.spoken}“`);
+    el?.querySelector(".an-text")?.select();
   }
   if (type === "bullet") {  // Kartentext gleich zum Kürzen anbieten
     const added = state.detail.highlights.find((h) => h.type === "bullet" && h.from === item.from && h.to === item.to);
@@ -1143,6 +1249,28 @@ async function addAndChoose(hit, el) {
   el.classList.remove("loading");
 }
 
+async function uploadOwnBroll() {
+  const file = $("#brOwnFile").files[0];
+  if (!file) { toast("Bitte ein Video oder Bild auswählen.", true); return; }
+  const btn = $("#brOwnUpload");
+  const fd = new FormData();
+  fd.append("file", file);
+  fd.append("kind", "broll");
+  fd.append("title", $("#brOwnTitle").value.trim());
+  fd.append("license", $("#brOwnLicense").value.trim());
+  btn.disabled = true;
+  btn.textContent = "Wird umgewandelt …";
+  try {
+    const e = await api("/api/media/upload", { method: "POST", body: fd });
+    state.media = await api("/api/media");
+    $("#brOwnFile").value = "";
+    $("#brOwnTitle").value = "";
+    await chooseClip(e.id);
+  } catch (err) { toast(err.message, true); }
+  btn.disabled = false;
+  btn.textContent = "Hochladen & einsetzen";
+}
+
 async function chooseClip(mediaId) {
   const it = br.item;
   const patch = { media: mediaId, query: $("#brQuery").value.trim() || it.query, lang: $("#brLang").value };
@@ -1211,7 +1339,7 @@ function renderLibrary() {
   let items = state.media[libKind];
   if (!items.length) {
     box.innerHTML = `<p class="hint">${libKind === "music" ? "Noch keine Musik. Unten „Neue Sounds suchen“ mit Art „Musik“ oder eine eigene Datei hinzufügen."
-      : libKind === "broll" ? "Noch keine Clips. B-Roll wählst du im Reiter „Hervorhebungen“." : "Keine Effekte."}</p>`;
+      : libKind === "broll" ? "Noch keine Clips. B-Roll wählst du im Reiter „Hervorhebungen“ – eigene Videos und Bilder lädst du unten bei „Eigene Datei hinzufügen“ hoch." : "Keine Effekte."}</p>`;
     return;
   }
   if (libKind === "sfx") items = [...items].sort((a, b) => (a.group || "").localeCompare(b.group || "") || a.title.localeCompare(b.title));
@@ -1301,7 +1429,7 @@ async function searchOv() {
 
 async function uploadOwn() {
   const file = $("#ownFile").files[0];
-  if (!file) { toast("Bitte eine Audiodatei auswählen.", true); return; }
+  if (!file) { toast($("#ownKind").value === "broll" ? "Bitte ein Video oder Bild auswählen." : "Bitte eine Audiodatei auswählen.", true); return; }
   const fd = new FormData();
   fd.append("file", file);
   fd.append("kind", $("#ownKind").value);
@@ -1309,10 +1437,12 @@ async function uploadOwn() {
   fd.append("license", $("#ownLicense").value.trim());
   fd.append("group", $("#ownGroup").value);
   try {
-    toast("Wird hinzugefügt …");
+    toast($("#ownKind").value === "broll" ? "Wird umgewandelt – kann bei langen Videos etwas dauern …" : "Wird hinzugefügt …");
     await api("/api/media/upload", { method: "POST", body: fd });
+    const kind = $("#ownKind").value;
     $("#ownForm").reset();
-    libKind = $("#ownKind").value;
+    $("#ownKind").dispatchEvent(new Event("change"));  // Dateiauswahl und Gruppe wieder passend zur Art
+    libKind = kind;
     await refreshMedia();
     toast("Datei hinzugefügt.");
   } catch (e) { toast(e.message, true); }
@@ -1688,7 +1818,15 @@ function bindEvents() {
   $("#ovSearch").addEventListener("click", searchOv);
   $("#ovQuery").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); searchOv(); } });
   $("#ovKind").addEventListener("change", () => { $("#ovGroup").hidden = $("#ovKind").value !== "sfx"; });
-  $("#ownKind").addEventListener("change", () => { $("#ownGroup").hidden = $("#ownKind").value !== "sfx"; });
+  $("#ownKind").addEventListener("change", () => {
+    const k = $("#ownKind").value;
+    $("#ownGroup").hidden = k !== "sfx";
+    $("#ownFile").accept = k === "broll" ? "video/*,image/*,.heic,.heif" : "audio/*";
+    const lic = $("#ownLicense");  // Vorschlag nur für B-Roll, bei Musik/Effekten wieder entfernen
+    if (k === "broll" && !lic.value.trim()) lic.value = "Eigene Aufnahme";
+    else if (k !== "broll" && lic.value === "Eigene Aufnahme") lic.value = "";
+  });
+  $("#brOwnUpload").addEventListener("click", uploadOwnBroll);
   $("#ownUpload").addEventListener("click", uploadOwn);
   $$("#tab-hl [data-add]").forEach((b) => b.addEventListener("click", () => addHighlight(b.dataset.add)));
   $$("[data-reset]").forEach((b) => b.addEventListener("click", async () => {
@@ -1842,8 +1980,8 @@ function updateCinemaStill(force = false) {
 
 async function init() {
   bindEvents();
-  [state.styles, state.fonts, state.media, state.effects, state.cinemaFx] = await Promise.all(
-    [api("/api/styles"), api("/api/fonts"), api("/api/media"), api("/api/effects"), api("/api/cinema")]);
+  [state.styles, state.fonts, state.media, state.effects, state.cinemaFx, state.anims] = await Promise.all(
+    [api("/api/styles"), api("/api/fonts"), api("/api/media"), api("/api/effects"), api("/api/cinema"), api("/api/animations")]);
   injectFontFaces();
   fillGroupSelect($("#ovGroup"));
   fillGroupSelect($("#ownGroup"));
