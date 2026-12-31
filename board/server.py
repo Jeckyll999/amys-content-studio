@@ -8,12 +8,13 @@ from __future__ import annotations
 
 import asyncio
 import re
+import secrets
 import shutil
 import subprocess
 from pathlib import Path
 
-from fastapi import Body, FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
+from fastapi import Body, Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from pipeline import cinema, compose, cut, cutout, grade, media, reference, render, streifen, transcribe
@@ -21,6 +22,7 @@ from pipeline import design as design_mod
 from pipeline import highlights as hl
 from pipeline.common import ASSETS, EXPORT, PROJECTS, ROOT, Project, ffmpeg, read_json, slugify, write_json
 
+from . import chat
 from .jobs import JOBS, Job
 
 RAW = ROOT / "raw footage"
@@ -34,7 +36,10 @@ app = FastAPI(title="Design Board", docs_url=None, redoc_url=None)
 
 @app.middleware("http")
 async def revalidate_static(request, call_next):
-    """Board-Code nach Änderungen sofort neu laden (ETag-Prüfung statt Browser-Heuristik)."""
+    """Board-Code nach Änderungen sofort neu laden (ETag-Prüfung statt Browser-Heuristik).
+    Nur unter dem eigenen Namen antworten: So kommt keine fremde Webseite über einen umgebogenen Domainnamen herein."""
+    if request.url.hostname not in ("127.0.0.1", "localhost", "::1"):
+        return PlainTextResponse("Nur lokal erreichbar", 403)
     response = await call_next(request)
     if request.url.path.startswith("/static/"):
         response.headers["Cache-Control"] = "no-cache"
@@ -64,6 +69,8 @@ def safe_child(base: Path, rel: str) -> Path:
 
 
 def start_job(name: str, kind: str, title: str, fn) -> dict:
+    if chat.CHAT.belegt == name:
+        raise HTTPException(409, "Claude arbeitet gerade an diesem Projekt. Warte kurz oder drücke im Chat „Stopp“.")
     try:
         job = JOBS.start(name, kind, title, fn)
     except RuntimeError as e:
@@ -127,6 +134,9 @@ def index(modus: str = "") -> HTMLResponse:
         html = html.replace('<html lang="de">', '<html lang="de" data-modus="einfach">')
         html = html.replace("</head>", '  <link rel="stylesheet" href="/static/einfach.css" />\n</head>')
         html = html.replace("</body>", '  <script src="/static/einfach.js"></script>\n</body>')
+    if chat.an():
+        html = html.replace("</head>", f'  <link rel="stylesheet" href="/static/chat.css" />\n  <meta name="studio-chat" content="{chat.TOKEN}" />\n</head>')
+        html = html.replace("</body>", '  <script src="/static/chat.js"></script>\n</body>')
     return HTMLResponse(html, headers=NO_CACHE)
 
 
@@ -860,3 +870,105 @@ def ref_delete(rid: str) -> dict:
 @app.get("/favicon.ico", include_in_schema=False)
 def favicon() -> RedirectResponse:
     return RedirectResponse("/static/favicon.svg")
+
+
+# ---------------------------------------------------------------- Chat mit Claude (nur mit "chat": true in studio.json)
+
+def chat_erlaubt(request: Request) -> None:
+    """Nur die eigene Oberfläche: Schlüssel aus der Seite, und nie von einer anderen Herkunft."""
+    herkunft = request.headers.get("origin")
+    if not chat.an():
+        raise HTTPException(404)
+    if (herkunft and herkunft != f"{request.url.scheme}://{request.url.netloc}") or \
+            not secrets.compare_digest(request.headers.get("x-studio-chat", ""), chat.TOKEN):
+        raise HTTPException(403, "Bitte die Seite neu laden.")
+
+
+@app.get("/api/chat", dependencies=[Depends(chat_erlaubt)])
+def chat_stand(rev: int = 0) -> dict:
+    return chat.CHAT.stand(rev)
+
+
+@app.get("/api/chat/konto", dependencies=[Depends(chat_erlaubt)])
+def chat_konto() -> dict:
+    return chat.konto()
+
+
+@app.post("/api/chat/anmelden", dependencies=[Depends(chat_erlaubt)])
+def chat_anmelden() -> dict:
+    try:
+        chat.anmelden()
+    except (RuntimeError, OSError) as e:
+        raise HTTPException(400, str(e)) from e
+    return {"ok": True}
+
+
+@app.post("/api/chat", dependencies=[Depends(chat_erlaubt)])
+def chat_senden(request: Request, body: dict = Body(...)) -> dict:
+    text = str(body.get("text") or "").strip()[:8000]
+    if not text:
+        raise HTTPException(400, "Schreib zuerst eine Nachricht.")
+    if not chat.programm():
+        raise HTTPException(400, "Claude Code ist nicht installiert.")
+    try:
+        chat.CHAT.senden(text, chat_kontext(body.get("studio") or {}), request.url.port or 80)
+    except RuntimeError as e:
+        raise HTTPException(409, str(e)) from e
+    return chat.CHAT.stand()
+
+
+def chat_kontext(s: dict) -> str:
+    """Was im Studio gerade offen ist, als Block vor der Nachricht."""
+    zeilen = []
+    name = str(s.get("projekt") or "")
+    if re.fullmatch(r"[a-z0-9][a-z0-9-]*", name) and Project(name).source.exists():
+        zeilen.append(f"Offenes Projekt: {name}")
+        for key, titel in (("markiert", "Im Bilderstreifen markiert (Sekunden im Rohvideo)"), ("position", "Abspielposition (Sekunden im Rohvideo)")):
+            w = s.get(key)
+            if isinstance(w, list) and len(w) in (1, 2) and all(isinstance(x, (int, float)) for x in w):
+                zeilen.append(f"{titel}: " + " bis ".join(f"{x:.2f}" for x in w))
+        w = s.get("woerter")
+        if isinstance(w, list) and len(w) == 2 and all(isinstance(x, int) for x in w):
+            zeilen.append(f"Markierte Wörter: {w[0]}-{w[1]}")
+        if s.get("schnitt_offen"):
+            zeilen.append("Es gibt Schnittänderungen, die noch nicht angewendet sind.")
+    else:
+        zeilen.append("Kein Projekt offen.")
+    andere = [d.name for d in PROJECTS.iterdir() if (d / "source.json").exists() and d.name != name] if PROJECTS.exists() else []
+    if andere:
+        zeilen.append("Weitere Projekte: " + ", ".join(sorted(andere)[:20]))
+    zeilen.append("Ansicht: " + ("einfach" if s.get("einfach") else "voll") + ", Bereich: " + re.sub(r"[^\w -]", "", str(s.get("bereich") or ""))[:30])
+    return "[Studio\n" + "\n".join(zeilen) + "]"
+
+
+@app.post("/api/chat/antwort", dependencies=[Depends(chat_erlaubt)])
+def chat_antwort(body: dict = Body(...)) -> dict:
+    try:
+        chat.CHAT.antwort(str(body.get("schluessel")), body.get("ja") is True)
+    except KeyError as e:
+        raise HTTPException(410, "Diese Frage ist nicht mehr offen.") from e
+    return chat.CHAT.stand()
+
+
+@app.post("/api/chat/stopp", dependencies=[Depends(chat_erlaubt)])
+def chat_stopp() -> dict:
+    chat.CHAT.stopp()
+    return {"ok": True}
+
+
+@app.post("/api/chat/leeren", dependencies=[Depends(chat_erlaubt)])
+def chat_leeren() -> dict:
+    try:
+        chat.CHAT.leeren()
+    except RuntimeError as e:
+        raise HTTPException(409, str(e)) from e
+    return chat.CHAT.stand()
+
+
+@app.post("/api/chat/pruefen", include_in_schema=False)
+def chat_pruefen(request: Request, body: dict = Body(...)) -> dict:
+    """Hook von Claude Code vor jedem Werkzeug. Bei Rückfragen wartet der Aufruf auf den Klick der Person."""
+    if not chat.an() or request.headers.get("origin") or \
+            not secrets.compare_digest(request.headers.get("x-studio-hook", ""), chat.HOOK_TOKEN):
+        raise HTTPException(403)
+    return chat.CHAT.hook(body)

@@ -5,7 +5,7 @@ in die Kamera), Claude Code schneidet Versprecher und Pausen heraus, setzt animi
 Zooms, B-Roll, Musik, Filter und Cinematic Effects – im Content Studio (läuft im Browser) feilst du nach und
 renderst das fertige Video.
 
-Alles läuft lokal auf deinem PC und ist kostenlos.
+Geschnitten und gerendert wird lokal auf deinem Computer. Das Studio ist kostenlos, für Claude brauchst du ein eigenes Konto.
 
 ## Was du brauchst
 
@@ -35,6 +35,11 @@ Alles läuft lokal auf deinem PC und ist kostenlos.
   Gern mit Wünschen („girly, rosa-beige“, „wie dieses Reel: <Link>“, „ohne Rückfragen“).
 - Content Studio öffnen: Doppelklick auf **`Content Studio starten.cmd`** (Mac: **`Content Studio starten.command`**; öffnet http://127.0.0.1:8765), oder
   Claude bitten, die Vorschau zu öffnen.
+- Chat im Studio: Rechts neben der Vorschau schreibst du Claude direkt, was anders werden soll. „Hier“ meint die
+  markierte Stelle oder die Abspielposition. Löschen, Installieren und Laden aus dem Internet passiert nur, wenn du im
+  Chat auf „Erlauben“ klickst (Zwischenbilder von Pixabay holt Claude ohne Nachfrage). Beim ersten Mal meldest du dich in
+  Claude Code mit deinem eigenen Konto an; der Chat zählt zu deinem Nutzungslimit. Ausschalten: `"chat": false` in
+  `studio.json`.
 - Schneiden im Reiter „Schnitt“: Wörter anklicken oder unten im Bilderstreifen eine Stelle markieren und „Entfernen“
   drücken. Kanten ziehen kürzt, Klick auf Grau holt zurück. So lassen sich auch Videos ohne gesprochenen Text schneiden.
 - Eigene Videos und Bilder als B-Roll: im Reiter „Hervorhebungen“ beim Wählen eines Clips „Eigenes Video oder Bild
@@ -54,4 +59,5 @@ eigene LUTs/Hintergründe, Referenzvideos, API-Schlüssel.
 
 HyperFrames (Render-Werkzeug von HeyGen) ist so eingerichtet, dass es keine Nutzungsdaten sendet. Ins Internet
 geht es nur für: Downloads bei der Einrichtung, das Spracherkennungsmodell beim ersten Transkript (Hugging
-Face), Pixabay-/Openverse-Suche und Referenzvideos, wenn du sie benutzt.
+Face), Pixabay-/Openverse-Suche und Referenzvideos, wenn du sie benutzt, und für Claude.
+Mit Claude gehen deine Nachrichten, der gesprochene Text und einzelne Kontrollbilder an Anthropic, die Videodatei nicht.

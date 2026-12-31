@@ -3,7 +3,8 @@
 Automatischer Videoschnitt für TikTok, Instagram Reels und YouTube Shorts – gesteuert von Claude Code.
 Du gibst ein Rohvideo (du sprichst in die Kamera), Claude schneidet Versprecher und Pausen heraus, setzt
 animierte Untertitel, Bullet Points, Zooms, B-Roll, Musik, Filter und Cinematic Effects. Im **Content Studio**
-(läuft im Browser) feilst du nach und renderst das fertige 9:16-Video. Alles läuft lokal und kostenlos.
+(läuft im Browser) feilst du nach und renderst das fertige 9:16-Video. Geschnitten und gerendert wird lokal auf deinem Computer; das Studio ist kostenlos,
+für Claude brauchst du ein eigenes Konto.
 
 ## Installation mit Claude Code
 
@@ -46,6 +47,9 @@ zsh einrichten.sh
 - Rohvideo in `raw footage` legen und Claude sagen: **„Schneide mir das Video zu einem Reel.“**
   Gern mit Wünschen („girly, rosa-beige“, „wie dieses Reel: <Link>“, „ohne Rückfragen“).
 - Content Studio öffnen: Doppelklick auf **`Content Studio starten.cmd`** (Mac: **`Content Studio starten.command`**) → http://127.0.0.1:8765
+- **Chat im Studio:** Rechts neben der Vorschau schreibst du Claude direkt, was anders werden soll („Nimm das hier raus“,
+  „Größere Untertitel“). Dafür muss Claude Code auf deinem Computer installiert und mit deinem eigenen Claude-Konto
+  angemeldet sein; das zählt zu deinem Nutzungslimit. Ausschalten: `"chat": false` in `studio.json`.
 - Eigene Videos und Bilder als B-Roll: im Reiter „Hervorhebungen“ beim Wählen eines Clips hochladen.
 - Fertige Videos landen in `export`.
 - Für die B-Roll-Suche: kostenlosen Schlüssel von https://pixabay.com/api/docs/ in `.env` eintragen

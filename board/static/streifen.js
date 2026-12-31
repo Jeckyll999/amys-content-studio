@@ -358,5 +358,11 @@ const Streifen = (() => {
     zeichne();
   }
   const zurueckholen = (von, bis) => sende({ von, bis, raus: false });
-  return { start, offen, neu, lauf, zurueckholen };
+  /* für den Chat: was „hier“ meint – Markierung und Abspielposition in Sekunden des Rohvideos */
+  function stelle() {
+    if (!S.plan || S.name !== null && S.name !== state.current) return {};
+    const t = P.time(), s = S.plan.jetzt.find((j) => t >= j[2] - 1e-3 && t < j[2] + j[1] - j[0]) || S.plan.jetzt.at(-1);
+    return { markiert: sichtbar() ? S.sel : null, position: sichtbar() ? S.kopf : s ? Math.min(s[1], s[0] + t - s[2]) : null };
+  }
+  return { start, offen, neu, lauf, zurueckholen, stelle };
 })();

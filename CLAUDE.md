@@ -35,6 +35,21 @@ Skill unter `~\.claude\skills\video-schnitt` liegt. Fehlt etwas oder bittet die 
 Beim ersten Transkript lädt die Pipeline das Spracherkennungsmodell (Parakeet, ~600 MB) von Hugging Face –
 einmalig und automatisch.
 
+## Chat im Content Studio
+
+Rechts im Content Studio gibt es einen Chat, in dem die Person direkt mit Claude am offenen Projekt arbeitet. Er benutzt
+Claude Code für die Kommandozeile auf diesem Computer; die Claude-App allein reicht dafür nicht. Richte ihn bei der Einrichtung mit ein:
+
+1. Prüfe, ob `~/.local/bin/claude` (Windows: `~\.local\bin\claude.exe`) oder `claude` da ist, unter Windows auch `git`.
+2. Fehlt etwas, frag um Erlaubnis und installiere es: Claude Code mit dem offiziellen Skript
+   (Windows: `irm https://claude.ai/install.ps1 | iex`, Mac: `curl -fsSL https://claude.ai/install.sh | bash`), Git mit
+   `winget install --id Git.Git -e`. Danach das Content Studio neu starten.
+3. Anmelden muss sich die Person selbst, mit ihrem eigenen Claude-Konto: im Chat auf „Claude Code zum Anmelden öffnen“
+   klicken, auf dem Mac den dort gezeigten Befehl ins Terminal kopieren. Nie Zugangsdaten entgegennehmen.
+4. Sag dazu: Der Chat zählt zum Nutzungslimit ihres Claude-Abos.
+
+Wer den Chat nicht möchte: in `studio.json` `"chat": false` setzen und das Studio neu starten.
+
 ## 2. Benutzen
 
 - Videos schneiden: Skill `video-schnitt` verwenden (Rohvideos gehören in `raw footage\`).

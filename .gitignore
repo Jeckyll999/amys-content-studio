@@ -9,6 +9,7 @@ __pycache__/
 /projects/
 /export/
 /references/
+/chat/
 /assets/.cache/
 /assets/models/u2net_human_seg.onnx
 /assets/models/*.part
