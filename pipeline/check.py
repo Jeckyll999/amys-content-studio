@@ -26,7 +26,7 @@ def moments(edit: dict, items: list[dict], limit: int = 16, hook: dict | None = 
     dur = edit["duration"]
     start = (min(1.2, hl.hook_end(hook, edit["words"], dur) - 0.4), "Hook") if hook else (0.4, "Anfang")
     cand = []
-    for it in hl.to_timeline(items, edit["words"]):
+    for it in hl.to_timeline(items, edit["words"], edit.get("segments")):
         a, b = it["start"], it["end"]
         if it["type"] == "animation":  # nach dem Tippen, wenn das Endbild steht
             t = a + 0.75 * (it.get("length") or (animationen.template(it.get("template")) or {}).get("duration", 2.0))

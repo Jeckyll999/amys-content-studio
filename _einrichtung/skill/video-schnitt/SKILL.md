@@ -1,6 +1,6 @@
 ---
 name: video-schnitt
-description: Schneidet Talking-Head-Rohvideos mit der lokalen Pipeline in {{STUDIO}} automatisch zu fertigen 9:16-Reels (TikTok, Instagram Reels, YouTube Shorts) – Transkript, Versprecher und Pausen raus, animierte Untertitel, Bullet Points, Schlüsselwörter, Zooms, B-Roll von Pixabay, Soundeffekte, Musik, Farbfilter, Video als Karte, Stil eines Referenzvideos übernehmen, Design Board (Oberfläche heißt jetzt „Content Studio“) zum Feinschliff, Render. Immer verwenden, wenn jemand ein Video schneiden, kürzen, untertiteln, „reel-fertig“ oder hochkant machen will, ein Rohvideo oder raw footage erwähnt, den Look eines Insta-/TikTok-Videos kopieren möchte, nach dem Design Board oder Content Studio fragt oder an einem Projekt in projects/ weiterarbeiten will – auch wenn das Wort „Skill“ nicht fällt. Nicht für Animationen, Erklärfilme ohne Sprecher oder reine Audio-Arbeit.
+description: Schneidet Talking-Head-Rohvideos mit der lokalen Pipeline in {{STUDIO}} automatisch zu fertigen 9:16-Reels (TikTok, Instagram Reels, YouTube Shorts) – Transkript, Versprecher und Pausen raus, animierte Untertitel, Bullet Points, Schlüsselwörter, Zooms, B-Roll von Pixabay, Soundeffekte, Musik, Farbfilter, Video als Karte, Stil eines Referenzvideos übernehmen, Design Board (Oberfläche heißt jetzt „Content Studio“) zum Feinschliff, Render. Immer verwenden, wenn jemand ein Video schneiden, kürzen, untertiteln, „reel-fertig“ oder hochkant machen will, ein Rohvideo oder raw footage erwähnt, den Look eines Insta-/TikTok-Videos kopieren möchte, nach dem Design Board oder Content Studio fragt oder an einem Projekt in projects/ weiterarbeiten will, auch bei Videos ohne gesprochenen Text (Schnitt nach Zeit) – auch wenn das Wort „Skill“ nicht fällt. Nicht für Animationen, Erklärfilme ohne Sprecher oder reine Audio-Arbeit.
 ---
 
 # Video-Schnitt: Rohvideo → fertiges 9:16-Reel
@@ -86,6 +86,12 @@ Text, wie er nach dem Schnitt klingt. Lies den ganzen Text wie ein Cutter:
   Hervorhebungen werden mitverschoben); ist es Zögern, Lachen oder Atmen, so lassen.
 
 Prüfe danach den Abschnitt „So klingt es nach dem Schnitt“: Jeder Satz muss vollständig und verständlich sein.
+**Ohne gesprochenen Text** (0 Wörter oder kaum Sprache) bleibt das Video erst einmal ganz. Dann schneidest du nach Zeit:
+`review <name> --raus 3.2-5.8` nimmt Sekunden des Rohvideos heraus, `--zurueck 3.2-5.8` holt sie zurück (auch Pausen in
+gesprochenen Videos). Sieh dir vorher Standbilder des Rohvideos an. Untertitel, Bullet Points zum Text und
+Schlüsselwörter entfallen; Titel, Musik, Filter, Zooms und B-Roll gehen, mit `at`/`until` statt `from`/`to` (siehe
+`references/befehle.md`). Die Person macht dasselbe im Studio unten im Bilderstreifen.
+
 Dann `cut <name>` (schneidet Pausen über 0,3 s, macht 9:16 aufs Gesicht). Mit Referenz `--max-gap` aus deren
 Tempo nehmen (Wert `max_gap` bei `ref show`).
 

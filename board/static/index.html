@@ -15,6 +15,7 @@
       <select id="projectSelect"></select>
     </label>
     <button id="newProjectBtn" class="btn ghost">+ Neues Projekt</button>
+    <a id="einfachLink" class="modus-link" href="/?modus=einfach" title="Fünf Schritte statt aller Einstellungen">Einfache Ansicht</a>
     <div id="jobBox" class="job" hidden>
       <div class="job-text"><strong id="jobTitle"></strong> <span id="jobStep"></span></div>
       <div class="bar"><i id="jobBar"></i></div>
@@ -307,11 +308,32 @@
             <span class="pause">⏸ 0,6 s</span> Pause wird gekürzt
           </div>
           <p class="hint">Klick auf ein Wort: entfernen oder zurückholen. Mit <kbd>Strg</kbd>+Klick springst du in der
-            Vorschau zu dem Wort.</p>
-          <button id="applyCutBtn" class="btn primary" disabled>Schnitt anwenden</button>
+            Vorschau zu dem Wort. Klick auf eine Pause holt sie zurück. Stellen ohne Text schneidest du unten im
+            Bilderstreifen.</p>
         </div>
         <div id="transcript" class="transcript"></div>
+        <p id="ohneText" class="hint" hidden>In diesem Video wurde kein gesprochener Text erkannt. Es bleibt erst einmal
+          ganz; schneide es unten im Bilderstreifen.</p>
       </div>
+    </section>
+
+    <!-- Bilderstreifen: nur im Schnitt sichtbar -->
+    <section class="streifen" id="streifen" aria-label="Bilderstreifen">
+      <div class="st-leiste">
+        <button id="stRaus" class="btn" disabled>Entfernen</button>
+        <button id="stRein" class="btn" disabled>Zurückholen</button>
+        <button id="stBroll" class="btn" disabled title="Ein anderes Video oder Bild über die markierte Stelle legen">Zwischenbild</button>
+        <span id="stAuswahl" class="st-text" aria-live="polite"></span>
+        <button id="stZurueck" class="btn ghost" disabled>Rückgängig</button>
+        <span class="st-zoom"><button id="stMinus" class="btn ghost" title="Kleiner zeigen" aria-label="Kleiner zeigen">−</button><button
+          id="stPlus" class="btn ghost" title="Größer zeigen, für genaue Schnitte" aria-label="Größer zeigen">+</button><button
+          id="stGanz" class="btn ghost" title="Das ganze Video zeigen">Ganz</button></span>
+        <span id="stDauer" class="st-text"></span>
+        <button id="applyCutBtn" class="btn primary" disabled>Schnitt anwenden</button>
+      </div>
+      <div class="st-rolle" id="stRolle"><div id="stBreit"><canvas id="stBild" tabindex="0" role="application"
+        aria-label="Bilderstreifen. Pfeiltasten bewegen die Position, mit Umschalt markieren sie, Entf entfernt die markierte Stelle, Strg+Z macht rückgängig."></canvas></div></div>
+      <div class="st-blase" id="stBlase" hidden><img alt=""><span></span></div>
     </section>
   </main>
 
@@ -375,6 +397,7 @@
   </dialog>
 
   <div id="toast" class="toast" hidden></div>
+  <script src="/static/streifen.js"></script>
   <script src="/static/app.js"></script>
 </body>
 </html>

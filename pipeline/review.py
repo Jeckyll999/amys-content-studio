@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 
 from .common import Project, read_json, write_json
-from .cut import is_removed
+from .cut import removed_words, time_cut
 
 
 def parse_range(text: str, n_words: int) -> tuple[int, int]:
@@ -21,6 +21,17 @@ def parse_range(text: str, n_words: int) -> tuple[int, int]:
     a, b = min(a, b), max(a, b)
     if b >= n_words:
         raise ValueError(f"Wortbereich {a}-{b} liegt hinter dem letzten Wort ({n_words - 1})")
+    return a, b
+
+
+def parse_seconds(text: str, duration: float) -> tuple[float, float]:
+    m = re.fullmatch(r"\s*(\d+(?:[.,]\d+)?)\s*[-–]\s*(\d+(?:[.,]\d+)?|ende)\s*", str(text))
+    if not m:
+        raise ValueError(f"Zeitbereich '{text}' nicht lesbar (Beispiel: 3.2-5.8 oder 40-ende)")
+    a = float(m.group(1).replace(",", "."))
+    b = duration if m.group(2) == "ende" else min(float(m.group(2).replace(",", ".")), duration)
+    if b - a < 0.05:
+        raise ValueError(f"Zeitbereich '{text}' ist leer (Video: 0-{duration:.1f} s)")
     return a, b
 
 
@@ -107,17 +118,19 @@ def insert_words(proj: Project, after: int, text: str) -> list[dict]:
     write_json(proj.review, review)
     data = hl.load(proj)
     if data["items"]:
-        for it in data["items"]:
+        for it in (x for x in data["items"] if "from" in x):  # Einträge nach Zeit bleiben, wo sie sind
             it["from"], it["to"] = shift(it["from"]), shift(it["to"])
         hl.save(proj, data)
     return added
 
 
 def change(proj: Project, drop: list[tuple[str, str]] = (), undrop: list[str] = (),
-           keep: list[str] = (), unkeep: list[str] = ()) -> dict:
+           keep: list[str] = (), unkeep: list[str] = (), cut_time: list[str] = (), hold_time: list[str] = ()) -> dict:
     """drop: (Bereich, Grund) markieren · undrop: Markierungen in diesem Bereich aufheben ·
-    keep: Wörter trotz Füllwort/Markierung behalten · unkeep: das wieder aufheben."""
-    words = read_json(proj.transcript)["words"]
+    keep: Wörter trotz Füllwort/Markierung behalten · unkeep: das wieder aufheben ·
+    cut_time / hold_time: Bereiche in Sekunden (Rohvideo) herausschneiden / drinlassen, auch ohne gesprochenen Text."""
+    tr = read_json(proj.transcript)
+    words = tr["words"]
     n = len(words)
     review = read_json(proj.review, {"drop": []})
     review.setdefault("keep", [])
@@ -129,12 +142,22 @@ def change(proj: Project, drop: list[tuple[str, str]] = (), undrop: list[str] = 
         review["drop"] = [d for d in review["drop"] if d["to"] < a or d["from"] > b]  # Überlappendes ersetzen
         review["drop"].append({"from": a, "to": b, "reason": reason.strip() or "Versprecher", "source": "claude",
                                "text": " ".join(w["text"] for w in words[a:b + 1])})
+        from .cut import ranges_sub
+        review["holds"] = ranges_sub(review.get("holds", []), words[a]["start"], words[b]["end"])
     for rng in keep:
         a, b = parse_range(rng, n)
+        from .cut import ranges_sub
+        review["cuts"] = ranges_sub(review.get("cuts", []), words[a]["start"], words[b]["end"])
         review["keep"] = sorted(set(review["keep"]) | set(range(a, b + 1)))
     for rng in unkeep:
         a, b = parse_range(rng, n)
         review["keep"] = [k for k in review["keep"] if not a <= k <= b]
+    for ranges, remove in ((cut_time, True), (hold_time, False)):
+        for rng in ranges:
+            time_cut(review, *parse_seconds(rng, tr["duration"]), remove)
+    for key in ("cuts", "holds"):
+        if not review.get(key):
+            review.pop(key, None)
     review["drop"].sort(key=lambda d: d["from"])
     write_json(proj.review, review)
     return review
@@ -149,12 +172,14 @@ def overview(proj: Project, width: int = 110) -> str:
     review = read_json(proj.review, {"drop": []})
     drop = {k: d for d in review["drop"] for k in range(d["from"], d["to"] + 1)}
     keep = set(review.get("keep", []))
+    gone_idx = removed_words(words, review)
     gaps = {g["after"]: g for g in loud_gaps(proj)} if proj.audio.exists() else {}
     lines, cur, clean, kept_sentence = [], [], [], []
     open_reason = None
     for w in words:
-        gone = is_removed(w, set(drop), keep)
-        reason = (drop[w["i"]].get("reason", "Versprecher") if w["i"] in drop else "Füllwort") if gone else None
+        gone = w["i"] in gone_idx
+        reason = (drop[w["i"]].get("reason", "Versprecher") if w["i"] in drop
+                  else "Füllwort" if w["filler"] else "nach Zeit geschnitten") if gone else None
         if reason != open_reason and open_reason is not None:
             cur[-1] += f"⟧({open_reason})"
         tok = f"[{w['i']}]{w['text']}" + ("⁺" if w.get("added") else "")
@@ -193,6 +218,12 @@ def overview(proj: Project, width: int = 110) -> str:
                + (" – " + ", ".join(f"{w['i']}:{w['text']}" for w in fillers[:30]) if fillers else ""))
     if keep:
         out.append(f"Behalten trotz Markierung: {sorted(keep)}")
+    for key, label in (("cuts", "Nach Zeit herausgeschnitten"), ("holds", "Bleibt drin (auch ohne Text)")):
+        if review.get(key):
+            out.append(f"{label}: " + ", ".join(f"{a:.2f}–{b:.2f} s" for a, b in review[key]))
+    if not words:
+        out.append("Kein gesprochener Text erkannt: geschnitten wird nach Zeit (--raus / --zurueck VON-BIS in Sekunden).")
+        return "\n".join(out)
     if gaps:
         out.append(f"Ton ohne Text ({len(gaps)}) – verschluckte Wörter? Nachhören mit --listen, eintragen mit "
                    f"--insert-after WORT \"Text\", sonst schneidet cut die Stelle als Pause heraus:")

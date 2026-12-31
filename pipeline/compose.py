@@ -600,7 +600,7 @@ def plan_highlights(edit: dict, style: dict, items: list[dict] | None, hook: dic
     E, B, Z = style["emphasis"], style["bullet"], style["zoom"]
     dur = edit["duration"]
     geom = frame_geom(style["frame"], edit)
-    tl = hl.to_timeline(items or [], edit["words"])
+    tl = hl.to_timeline(items or [], edit["words"], edit.get("segments"))
 
     keywords = frozenset(i for it in tl if it["type"] == "keyword" for i in it["words"]) if E["enabled"] else frozenset()
 
@@ -796,7 +796,8 @@ def plan_sound(edit: dict, S: dict, events: list[tuple[float, str]]) -> tuple[li
     music = []
     m = media.find("music", S.get("music"))
     if m and (ASSETS / m["file"]).exists():
-        vol = _gain(voice + S["music_level"] - m.get("level", -14.0))
+        vorn = 0 if edit.get("words") else 12  # ohne Sprache steht die Musik vorn statt unter einer Stimme
+        vol = _gain(voice + S["music_level"] + vorn - m.get("level", -14.0))
         ms = m.get("start_t", 0.0)  # beim kräftigen Teil einsteigen, nicht im leisen Intro
         if m["duration"] - ms < dur:
             ms = max(0.0, m["duration"] - dur)
@@ -1333,7 +1334,10 @@ def ensure_voice_level(proj: Project, edit: dict) -> float:
     """Pegel der Stimme im Basisvideo (Bezug für Effekte und Musik); wird im Bearbeitungsplan gemerkt."""
     mtime = round(proj.base_video.stat().st_mtime, 1)
     if edit.get("voice_level") is None or edit.get("voice_level_of") != mtime:
-        edit["voice_level"] = round(media.voice_level(proj.base_video), 2)
+        level = media.voice_level(proj.base_video)
+        if not edit.get("words"):  # niemand spricht: Musik und Effekte dürfen nach vorn, statt unter einer Stimme zu liegen
+            level = max(level, min(max(level, -24.0) + 10, -10.0))
+        edit["voice_level"] = round(level, 2)
         edit["voice_level_of"] = mtime
     return edit["voice_level"]
 

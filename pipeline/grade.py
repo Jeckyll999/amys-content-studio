@@ -158,7 +158,7 @@ def sample_time(edit: dict) -> float:
     sample = edit.get("words", [])
     pool = sample[len(sample) // 6: max(len(sample) // 2, 1)] or sample
     sw = max(pool, key=lambda w: w["end"] - w["start"]) if pool else None
-    return round(sw["start"] + max(0.18, (sw["end"] - sw["start"]) * 0.6), 2) if sw else 0.0
+    return round(sw["start"] + max(0.18, (sw["end"] - sw["start"]) * 0.6), 2) if sw else round(edit.get("duration", 0.0) * 0.3, 2)
 
 
 def look_thumbs(proj: Project, t: float, width: int = 240) -> dict[str, Path]:

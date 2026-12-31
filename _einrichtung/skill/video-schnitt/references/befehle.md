@@ -22,6 +22,7 @@ Alle Befehle aus `{{STUDIO}}` mit `.\.venv\Scripts\python.exe -m pipeline …`
 | `review NAME --drop 12-15 "Grund"` | Bereich herausnehmen (überlappende Markierungen werden ersetzt) | sofort |
 | `review NAME --undrop 12-15` | Markierungen in dem Bereich aufheben | sofort |
 | `review NAME --keep 40` / `--unkeep 40` | Wort trotz Füllwort/Markierung behalten / wieder freigeben | sofort |
+| `review NAME --raus 3.2-5.8` / `--zurueck 3.2-5.8` | Bereich in Sekunden des Rohvideos herausschneiden / drinlassen, auch ohne Text und für Pausen (`40-ende` geht) | sofort |
 | `review NAME --fix 30 "Edmonds,"` | Erkennungsfehler korrigieren (wirkt ohne neuen Schnitt) | sofort |
 | `review NAME --listen 18.9-20.9` | Ausschnitt (Sekunden im Rohvideo) einzeln nachhören, ändert nichts | ~5 s |
 | `review NAME --insert-after 40 "Es ist so cool!"` | verschluckte Wörter in die Lücke nach Wort 40 eintragen | ~5 s |
@@ -44,7 +45,7 @@ Alle Befehle aus `{{STUDIO}}` mit `.\.venv\Scripts\python.exe -m pipeline …`
 | `ref apply ID NAME [--no-colors]` | Referenz-Vorlage + Farbangleich auf ein Projekt | ~30 s |
 | `catalog [styles\|fonts\|looks\|sounds\|music]` | Vorlagen, Schriften, Filter, Effekt-Gruppen, Musik | sofort |
 | `library` | Medienbibliothek mit Lizenzen (B-Roll, Effekte, Musik, Hintergründe) | sofort |
-| `hintergrund DATEI --titel T --lizenz L` | eigenes Bild als Hintergrund für die Karten-Optik (→ 1080×1920 JPG in `assetsackgrounds`); einschalten mit `design NAME --set frame.enabled=true --set frame.bg_image=ID` | Sekunden |
+| `hintergrund DATEI --titel T --lizenz L` | eigenes Bild als Hintergrund für die Karten-Optik (→ 1080×1920 JPG in `assets\backgrounds`); einschalten mit `design NAME --set frame.enabled=true --set frame.bg_image=ID` | Sekunden |
 | `baustein katalog [--suche caption]` | Bausteine der HyperFrames-Registry (Stand ≤ 24 h, von GitHub) mit Status geholt/Effekt | Sekunden |
 | `baustein holen NAME` | Original nach `assets\hyperframes\NAME\` + Lizenz in manifest.json (`bausteine`) | Sekunden |
 | `baustein liste` | geholte Bausteine und fertige Effekte | sofort |
@@ -67,6 +68,11 @@ Hervorhebungen werden mitverschoben, eigene Notizen mit Nummern nicht) – daher
 `review` lesen. Innerhalb eines Aufrufs beziehen sich alle Nummern auf den Stand vor dem Aufruf.
 Eingefügte Wörter sind im Transkript mit `"added": true` und in `review` mit ⁺ gekennzeichnet. Einträge mit `"manual": true` hat die Person im Board gesetzt – nicht entfernen.
 Füllwörter sind im Transkript markiert (`"filler": true`) und brauchen keinen Eintrag.
+
+Schnitt nach Zeit (Bilderstreifen im Studio oder `--raus`/`--zurueck`), Sekunden im Rohvideo:
+`"cuts": [[3.2, 5.8]]` fällt heraus, `"holds": [[8.9, 10.3]]` bleibt drin, auch wenn dort niemand spricht. Wörter folgen
+dem Bereich, in dem ihre Mitte liegt. Diese Einträge stammen meist von der Person: nicht verwerfen. Bei kaum Sprache
+setzt `transcribe` einen `holds`-Bereich über das ganze Video. `schnitt-verlauf.json` gehört zu „Rückgängig“ im Studio.
 
 ## 3. highlights.json – Hervorhebungen
 
@@ -92,6 +98,8 @@ Füllwörter sind im Transkript markiert (`"filler": true`) und brauchen keinen 
 - `broll` `length` (optional): weglassen/`null` = automatisch (gesprochene Stelle, Grenzen `broll.min_len`/`max_len`,
   endet vor dem nächsten Zoom/der nächsten Karte), `"clip"` = ganzer Clip, Zahl = so viele Sekunden. Feste Längen
   laufen auch über Zooms/Karten hinweg, enden aber spätestens vor der nächsten B-Roll und am Clipende.
+- Statt `from`/`to` geht bei allen Typen außer `keyword` eine Stelle nach Zeit: `"at": 3.2, "until": 6.0` (Sekunden im
+  Rohvideo), z. B. für Videos ohne gesprochenen Text. Herausgeschnittene Teile werden übersprungen.
 - `id` darfst du weglassen; sie wird vergeben (`b1`, `k1`, `z1`, `r1` …). Vorhandene IDs beibehalten, wenn du eine
   bestehende Liste änderst.
 

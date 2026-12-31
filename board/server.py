@@ -9,13 +9,14 @@ from __future__ import annotations
 import asyncio
 import re
 import shutil
+import subprocess
 from pathlib import Path
 
 from fastapi import Body, FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from pipeline import cinema, compose, cut, cutout, grade, media, reference, render, transcribe
+from pipeline import cinema, compose, cut, cutout, grade, media, reference, render, streifen, transcribe
 from pipeline import design as design_mod
 from pipeline import highlights as hl
 from pipeline.common import ASSETS, EXPORT, PROJECTS, ROOT, Project, ffmpeg, read_json, slugify, write_json
@@ -73,23 +74,24 @@ def start_job(name: str, kind: str, title: str, fn) -> dict:
 def removed_info(edit: dict, words: list[dict], review: dict) -> list[dict]:
     """Transkript-Wörter mit Status für die Schnitt-Ansicht."""
     drop = {k: d for d in review.get("drop", []) for k in range(d["from"], d["to"] + 1)}
-    keep = set(review.get("keep", []))
+    keep, gone = set(review.get("keep", [])), cut.removed_words(words, review)
     kept_in_edit = {w["i"]: w for w in edit.get("words", [])}
-    pause_after: dict[int, float] = {}
+    pause_after: dict[int, list] = {}
     for r in edit.get("removed", []):
         if r.get("reason") == "Pause":
             before = [w for w in words if w["end"] <= r["start"] + 0.05]
             if before:
-                pause_after[before[-1]["i"]] = round(r["end"] - r["start"], 2)
+                pause_after[before[-1]["i"]] = [r["start"], r["end"]]
     out = []
     for w in words:
-        is_removed = cut.is_removed(w, set(drop), keep)
+        is_removed = w["i"] in gone
         reason = ""
         if is_removed:
-            reason = drop[w["i"]].get("reason", "Versprecher") if w["i"] in drop else "Füllwort"
+            reason = (drop[w["i"]].get("reason", "Versprecher") if w["i"] in drop
+                      else "Füllwort" if w["filler"] else "im Bilderstreifen herausgeschnitten")
         out.append({
             "i": w["i"], "text": w["text"], "removed": is_removed, "reason": reason,
-            "restored": w["i"] in keep, "manual": bool(drop.get(w["i"], {}).get("manual")),
+            "restored": not is_removed and (w["i"] in keep or w["i"] in drop or w["filler"]), "manual": bool(drop.get(w["i"], {}).get("manual")),
             "t": kept_in_edit[w["i"]]["start"] if w["i"] in kept_in_edit else None,
             "pause_after": pause_after.get(w["i"]),
         })
@@ -116,8 +118,16 @@ def project_summary(p: Project) -> dict:
 # ---------------------------------------------------------------- Seiten
 
 @app.get("/", include_in_schema=False)
-def index() -> FileResponse:
-    return FileResponse(STATIC / "index.html", headers=NO_CACHE)
+def index(modus: str = "") -> HTMLResponse:
+    """Oberfläche. Einfacher Modus: über ?modus=einfach oder dauerhaft mit {"modus": "einfach"} in studio.json."""
+    if modus not in ("einfach", "voll"):
+        modus = (read_json(ROOT / "studio.json", {}) or {}).get("modus", "voll")
+    html = (STATIC / "index.html").read_text(encoding="utf-8")
+    if modus == "einfach":
+        html = html.replace('<html lang="de">', '<html lang="de" data-modus="einfach">')
+        html = html.replace("</head>", '  <link rel="stylesheet" href="/static/einfach.css" />\n</head>')
+        html = html.replace("</body>", '  <script src="/static/einfach.js"></script>\n</body>')
+    return HTMLResponse(html, headers=NO_CACHE)
 
 
 @app.get("/p/{name}/preview.html", response_class=HTMLResponse)
@@ -204,13 +214,17 @@ def project_detail(name: str) -> dict:
     review = read_json(p.review, {"drop": []})
     design = edit.get("design") or {"style": edit.get("style", "default")}
     words = tr["words"]
+    try:  # Pausen so zeigen, wie sie nach dem nächsten Anwenden herausfallen
+        geplant = {**edit, "removed": cut.plan_project(p)[1]} if edit and tr.get("duration") else edit
+    except ValueError:
+        geplant = edit
     return {
         **project_summary(p),
         "design": design,
         "resolved": compose.resolve_design(design) if edit else None,
         "cut_settings": {**cut.CUT_DEFAULTS, **edit.get("cut_settings", {})},
         "cuts": len(edit.get("removed", [])),
-        "words": removed_info(edit, words, review),
+        "words": removed_info(geplant, words, review),
         "sample_time": sample_time(edit),
         "cutout": cutout.ready(p),
         "grading": grade.payload(compose.resolve_design(design)["grade"]) if edit else None,
@@ -263,16 +277,16 @@ def looks(name: str) -> list[dict]:
 
 def highlights_info(p: Project, words: list[dict], edit: dict) -> dict:
     data = hl.load(p)
-    items = hl.describe(data["items"], words, edit.get("words", []))
+    items = hl.describe(data["items"], words, edit.get("words", []), edit.get("segments"))
     for it in items:  # B-Roll: Vorschaubild und Titel des gewählten Clips für die Liste
         clip = media.find("broll", it.get("media")) if it["type"] == "broll" else None
         if clip:
             it["clip"] = {"thumb": f"/assets/{clip['thumb']}", "title": clip["title"], "duration": clip["duration"],
                           "vertical": clip["height"] > clip["width"]}
     hook, hook_end = data.get("hook"), None
-    if hook and edit.get("words"):  # Ende der Einblendung im geschnittenen Video, wie beim Rendern
+    if hook and edit.get("duration"):  # Ende der Einblendung im geschnittenen Video, wie beim Rendern
         H = compose.resolve_design(edit.get("design"))["hook"]
-        hook_end = round(hl.hook_end(hook, edit["words"], edit["duration"], H["min_hold"], H["max_hold"]), 2)
+        hook_end = round(hl.hook_end(hook, edit.get("words", []), edit["duration"], H["min_hold"], H["max_hold"]), 2)
     return {"highlights": items, "highlights_source": data.get("source", "none"), "lang": hl.language(words),
             "hook": hook, "hook_end": hook_end}
 
@@ -397,22 +411,60 @@ def toggle_word(name: str, i: int) -> dict:
     words = read_json(p.transcript)["words"]
     if not 0 <= i < len(words):
         raise HTTPException(404, "Wort nicht gefunden")
-    review = read_json(p.review, {"drop": []})
-    review.setdefault("keep", [])
-    drop_idx = {k for d in review["drop"] for k in range(d["from"], d["to"] + 1)}
-    if cut.is_removed(words[i], drop_idx, set(review["keep"])):
-        manual = [d for d in review["drop"] if d.get("manual") and d["from"] == i == d["to"]]
-        if manual:
-            review["drop"] = [d for d in review["drop"] if d not in manual]
-        else:
-            review["keep"].append(i)
-    elif i in review["keep"]:
-        review["keep"].remove(i)
-    else:
-        review["drop"].append({"from": i, "to": i, "reason": "Manuell entfernt", "manual": True,
-                               "text": words[i]["text"]})
-    write_json(p.review, review)
+    streifen.wort(p, words, i)
     return {"ok": True}
+
+
+# ---------------------------------------------------------------- Bilderstreifen (Schnitt nach Zeit)
+
+def _gap(value) -> float | None:
+    return max(0.1, min(float(value), 3.0)) if value is not None else None
+
+
+@app.get("/api/projects/{name}/streifen")
+def strip_info(name: str, max_gap: float | None = None) -> dict:
+    """Tonwelle, Maße des Bilderbogens und der geplante Schnitt."""
+    p = project(name)
+    if not p.audio.exists() or not p.transcript.exists():
+        raise HTTPException(409, "Projekt ist noch nicht fertig vorbereitet")
+    return {**streifen.info(p), "schnitt": streifen.stand(p, _gap(max_gap))}
+
+
+@app.get("/api/projects/{name}/schnitt")
+def strip_state(name: str, max_gap: float | None = None) -> dict:
+    return streifen.stand(project(name), _gap(max_gap))
+
+
+@app.post("/api/projects/{name}/schnitt")
+def strip_change(name: str, body: dict = Body(...)) -> dict:
+    """{von, bis, raus: true|false} schneidet einen Bereich des Rohvideos heraus bzw. holt ihn zurück,
+    {zurueck: true} macht den letzten Schritt rückgängig. Wirkt erst nach „Schnitt anwenden“."""
+    p, gap = project(name), _gap(body.get("max_gap"))
+    try:
+        if body.get("zurueck"):
+            return streifen.zurueck(p, gap)
+        return streifen.aendern(p, float(body["von"]), float(body["bis"]), bool(body.get("raus")), gap)
+    except (KeyError, TypeError) as e:
+        raise HTTPException(400, "Bereich fehlt") from e
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+
+
+@app.get("/p/{name}/streifen.jpg")
+def strip_images(name: str) -> FileResponse:
+    try:
+        return FileResponse(streifen.bilder(project(name)), media_type="image/jpeg", headers=NO_CACHE)
+    except (OSError, RuntimeError, subprocess.CalledProcessError) as e:
+        raise HTTPException(500, f"Bilder konnten nicht erzeugt werden: {e}") from e
+
+
+@app.get("/p/{name}/quelle.jpg")
+def source_frame(name: str, t: float = 0.0) -> Response:
+    """Ein Bild des Rohvideos, auch von herausgeschnittenen Stellen."""
+    try:
+        return Response(streifen.einzelbild(project(name), t), media_type="image/jpeg", headers=NO_CACHE)
+    except (OSError, RuntimeError) as e:
+        raise HTTPException(500, str(e)) from e
 
 
 @app.put("/api/projects/{name}/highlights")

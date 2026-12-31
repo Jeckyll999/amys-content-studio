@@ -4,7 +4,7 @@
     python -m pipeline run VIDEO [--name NAME] [--style ID]       # alles am Stück, ohne Rückfragen
   Schritte
     python -m pipeline transcribe VIDEO [--name NAME]             # Projekt anlegen + Transkript + Neuanfänge
-    python -m pipeline review NAME [--drop 12-15 "Grund"] [--undrop 12-15] [--keep 40] [--unkeep 40] [--fix 30 "Wort"]
+    python -m pipeline review NAME [--drop 12-15 "Grund"] [--raus 3.2-5.8] [--undrop 12-15] [--keep 40] [--unkeep 40] [--fix 30 "Wort"]
     python -m pipeline cut NAME                                   # Schnitt + 9:16 neu berechnen
     python -m pipeline highlights NAME [--auto | --set DATEI.json] [--json]
     python -m pipeline hook NAME "Titel mit *Akzent*" [--sub "Untertitel"] [--dauer 3.5|auto] [--weg]
@@ -67,7 +67,7 @@ def _print_highlights(proj: Project) -> None:
         dauer = f"{hook['duration']} s" if hook.get("duration") else f"bis Satzende, ca. {end:.1f} s"
         print(f"    0.00s  Hook      {hook['title']!r}" + (f" / {hook['subtitle']!r}" if hook.get("subtitle") else "")
               + f"  ({dauer})")
-    for it in hl.describe(data["items"], words, out_words):
+    for it in hl.describe(data["items"], words, out_words, edit.get("segments")):
         t = f"{it['t']:6.2f}s" if it["t"] is not None else "  (weg)"
         extra = ""
         if it["type"] == "bullet":
@@ -87,7 +87,7 @@ def _print_highlights(proj: Project) -> None:
             if it.get("x") or it.get("y"):
                 extra += f" verschoben x={it.get('x') or 0:+d} y={it.get('y') or 0:+d} px"
         print(f"  {t}  {it['id']:4s} {it['type']:8s}{extra}  <- {it['spoken'][:60]}")
-    for w in hl.warnings(data["items"], words, out_words, hook, edit.get("duration")):
+    for w in hl.warnings(data["items"], words, out_words, hook, edit.get("duration"), edit.get("segments")):
         print(f"  Hinweis: {w}")
 
 
@@ -182,6 +182,10 @@ def main() -> None:
     p.add_argument("--undrop", action="append", default=[], metavar="BEREICH")
     p.add_argument("--keep", action="append", default=[], metavar="BEREICH")
     p.add_argument("--unkeep", action="append", default=[], metavar="BEREICH")
+    p.add_argument("--raus", action="append", default=[], metavar="VON-BIS",
+                   help="Bereich in Sekunden (Rohvideo) herausschneiden, auch ohne gesprochenen Text, z. B. --raus 3.2-5.8")
+    p.add_argument("--zurueck", action="append", default=[], metavar="VON-BIS",
+                   help="Bereich in Sekunden (Rohvideo) drinlassen, auch wenn dort niemand spricht")
     p.add_argument("--fix", nargs=2, action="append", default=[], metavar=("WORT", "TEXT"),
                    help="Erkennungsfehler korrigieren, z. B. --fix 30 Edmonds")
     p.add_argument("--listen", action="append", default=[], metavar="VON-BIS",
@@ -261,14 +265,14 @@ def main() -> None:
                 print(f"  {rng} s: „{' '.join(w['text'] for w in heard) or '(nichts erkannt)'}“  "
                       + "  ".join(f"{w['text']}@{w['start']:.2f}" for w in heard))
             return
-        changed = bool(a.drop or a.undrop or a.keep or a.unkeep or a.insert_after)
+        changed = bool(a.drop or a.undrop or a.keep or a.unkeep or a.insert_after or a.raus or a.zurueck)
         try:
             # alle Nummern beziehen sich auf den Stand vor dem Aufruf: erst korrigieren und markieren, dann
             # einfügen (von hinten nach vorn) – das Einfügen verschiebt Markierungen selbst mit
             for line in review.fix_words(proj, a.fix) if a.fix else ():
                 print(f"  korrigiert {line}")
-            if a.drop or a.undrop or a.keep or a.unkeep:
-                review.change(proj, a.drop, a.undrop, a.keep, a.unkeep)
+            if a.drop or a.undrop or a.keep or a.unkeep or a.raus or a.zurueck:
+                review.change(proj, a.drop, a.undrop, a.keep, a.unkeep, a.raus, a.zurueck)
             for idx, text in sorted(a.insert_after, key=lambda x: -int(x[0])):
                 added = review.insert_words(proj, int(idx), text)
                 print(f"  eingefügt nach [{idx}]: " + " ".join(f"{w['text']}@{w['start']:.2f}" for w in added)

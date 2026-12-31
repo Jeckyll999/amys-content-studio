@@ -20,6 +20,9 @@ def loudnorm(src: Path, dst: Path) -> dict:
     p = subprocess.run(["ffmpeg", "-hide_banner", "-i", str(src), "-af", flt + ":print_format=json", "-f", "null", "-"],
                        capture_output=True, text=True, encoding="utf-8", errors="replace", check=True)
     m = json.loads(re.findall(r"\{[^{}]*\"input_i\"[^{}]*\}", p.stderr)[-1])
+    if not float(m["input_i"]) > -65:  # (fast) stumm: nichts anzugleichen, Stille nicht hochziehen
+        ffmpeg("-i", src, "-c:v", "copy", "-ar", "48000", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", dst)
+        return m
     flt2 = (f"{flt}:measured_I={m['input_i']}:measured_TP={m['input_tp']}:measured_LRA={m['input_lra']}"
             f":measured_thresh={m['input_thresh']}:offset={m['target_offset']}:linear=true")
     ffmpeg("-i", src, "-c:v", "copy", "-af", flt2, "-ar", "48000", "-c:a", "aac", "-b:a", "192k",
@@ -57,6 +60,6 @@ def render(proj: Project, quality: str = "standard", out: Path | None = None,
     if on_progress:
         on_progress(99.0, "loudness")
     m = loudnorm(raw, out)
-    print(f"  Lautheit {float(m['input_i']):.1f} LUFS -> {LUFS} LUFS")
+    print(f"  Lautheit {float(m['input_i']):.1f} LUFS -> {LUFS} LUFS" if float(m["input_i"]) > -65 else "  Ohne Ton")
     print(f"  Fertig: {out}")
     return out

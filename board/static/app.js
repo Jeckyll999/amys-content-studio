@@ -109,6 +109,7 @@ async function openProject(name) {
   setCinemaStatus(state.detail.cinema);
   if ($("#tab-filter").classList.contains("active")) loadLooks();
   renderCut();
+  Streifen.offen();
   renderHl();
   renderExport();
   if (state.refs) renderRefDetail();
@@ -166,6 +167,7 @@ function transportLoop() {
     $("#timeLabel").textContent = `${fmtTime(t)} / ${fmtTime(d || 0)}`;
     $("#playBtn").textContent = P.playing() ? "❚❚" : "▶";
     markCurrentWord(t);
+    Streifen.lauf(t);
     updateCinemaStill();
   }
   requestAnimationFrame(transportLoop);
@@ -783,6 +785,8 @@ function renderCut() {
   const box = $("#transcript");
   const scroll = box.parentElement.scrollTop;
   box.innerHTML = "";
+  $("#ohneText").hidden = !!d.words.length;
+  $("#tab-schnitt").classList.toggle("ohne-text", !d.words.length);
   state.keptWords = [];
   state.cutEls = {};
   lastCurrentI = null;
@@ -797,7 +801,9 @@ function renderCut() {
     state.cutEls[w.i] = s;
     if (w.t != null && !w.removed) state.keptWords.push({ t: w.t, i: w.i });
     if (w.pause_after) {
-      box.insertAdjacentHTML("beforeend", `<span class="pause" title="Diese Pause wird herausgeschnitten">⏸ ${de(w.pause_after)} s</span> `);
+      const [a, b] = w.pause_after;
+      box.insertAdjacentHTML("beforeend", `<span class="pause" title="Diese Pause wird herausgeschnitten. Klick holt sie zurück.">⏸ ${de(b - a)} s</span> `);
+      box.lastElementChild.addEventListener("click", () => Streifen.zurueckholen(a, b));
     }
   }
   box.parentElement.scrollTop = scroll;
@@ -812,8 +818,8 @@ async function wordClick(e, w) {
   try {
     await api(`/api/projects/${state.current}/words/${w.i}/toggle`, { method: "POST" });
     state.detail = await api(`/api/projects/${state.current}`);
-    state.cutDirty = true;
     renderCut();
+    await Streifen.neu();
   } catch (err) { toast(err.message, true); }
 }
 
@@ -839,7 +845,7 @@ function renderHl() {
   const list = $("#hlList");
   list.innerHTML = hls.length ? "" :
     `<p class="hint">Noch keine Hervorhebungen. „Automatisch vorschlagen“ oder Wörter im Transkript markieren.</p>`;
-  const sorted = [...hls].sort((a, b) => (a.t ?? 1e9) - (b.t ?? 1e9) || a.from - b.from);
+  const sorted = [...hls].sort((a, b) => (a.t ?? 1e9) - (b.t ?? 1e9) || (a.from ?? 0) - (b.from ?? 0));
   for (const h of sorted) list.appendChild(hlItem(h));
 
   // Transkript mit Markierungen
@@ -893,7 +899,7 @@ function hlItem(h) {
         </div></div>` : ""}
     ${h.type === "animation" ? animEditHtml(h) : ""}
     <div class="spoken"></div>`;
-  el.querySelector(".spoken").textContent = `„${h.spoken}“`;
+  el.querySelector(".spoken").textContent = h.at != null ? h.spoken : `„${h.spoken}“`;
   const change = (patch) => saveHighlights(state.detail.highlights.map((x) => (x.id === h.id ? { ...x, ...patch } : x)));
   if (h.type === "bullet") {
     const txt = el.querySelector(".txt"), num = el.querySelector(".num");
@@ -1163,7 +1169,8 @@ const br = { item: null, page: 1 };
 
 function openBroll(h) {
   br.item = h;
-  $("#brSpoken").textContent = `Stelle: „${h.spoken}“${h.t != null ? ` bei ${fmtTime(h.t)}` : ""}`;
+  br.gewaehlt = false;
+  $("#brSpoken").textContent = `Stelle: ${h.at != null ? "ohne Text" : `„${h.spoken}“`}${h.t != null ? ` bei ${fmtTime(h.t)}` : ""}`;
   $("#brQuery").value = h.query || "";
   $("#brLang").value = h.lang || state.detail.lang || "de";
   $("#brResults").innerHTML = "";
@@ -1274,6 +1281,7 @@ async function uploadOwnBroll() {
 async function chooseClip(mediaId) {
   const it = br.item;
   const patch = { media: mediaId, query: $("#brQuery").value.trim() || it.query, lang: $("#brLang").value };
+  br.gewaehlt = true;
   $("#brollDialog").close();
   await saveHighlights(state.detail.highlights.map((x) => (x.id === it.id ? { ...x, ...patch } : x)));
   renderLibrary();
@@ -1743,7 +1751,10 @@ async function startNewProject(e) {
 
 // ------------------------------------------------------------------ Ereignisse
 
+const pausenNeu = debounce(() => Streifen.neu(), 150);
+
 function bindEvents() {
+  Streifen.start();
   $$("#tabs button").forEach((b) => b.addEventListener("click", () => {
     $$("#tabs button").forEach((x) => x.classList.toggle("active", x === b));
     $$(".tab").forEach((t) => t.classList.toggle("active", t.id === `tab-${b.dataset.tab}`));
@@ -1812,6 +1823,7 @@ function bindEvents() {
   $("#brQuery").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); searchBroll(); } });
   $("#brLang").addEventListener("change", () => searchBroll());
   $("#brMore").addEventListener("click", () => searchBroll(true));
+  $("#brollDialog .close").addEventListener("click", () => $("#brollDialog").close());  // das Formular selbst sendet nie
   $("#brNone").addEventListener("click", () => chooseClip(null));
   $("#brollDialog").addEventListener("close", () => $$("#brollDialog video").forEach((v) => v.remove()));
   $$("#libTabs button").forEach((b) => b.addEventListener("click", () => { libKind = b.dataset.lib; renderLibrary(); }));
@@ -1853,8 +1865,7 @@ function bindEvents() {
 
   $("#gapSlider").addEventListener("input", (e) => {
     $("#gapValue").textContent = de(Number(e.target.value), 2) + " s";
-    state.cutDirty = true;
-    $("#applyCutBtn").disabled = false;
+    pausenNeu();
   });
   $("#applyCutBtn").addEventListener("click", async () => {
     try {

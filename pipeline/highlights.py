@@ -14,6 +14,9 @@ Gespeichert in projects/<name>/highlights.json, bezogen auf Wort-Indizes des Tra
       "mode": "full", "length": null, "vars": {}}                               # siehe animationen.py
    ]}
 
+Statt Wörtern geht auch eine Stelle nach Zeit (Sekunden im Rohvideo), z. B. ohne gesprochenen Text:
+     {"id": "r2", "type": "broll", "at": 3.2, "until": 6.0, "query": "…"}       # nicht für keyword
+
 Wer sie erzeugt:
   * auto_suggest(): einfache Regeln (Aufzählungen, Zahlen, Signalwörter) – läuft ohne KI im Board
   * Claude im Skill: liest transcript.txt und schreibt highlights.json mit "source": "claude"
@@ -85,7 +88,7 @@ def save(proj: Project, data: dict) -> None:
                 n += 1
             it["id"] = f"{pre}{n}"
             used.add(it["id"])
-    data["items"].sort(key=lambda it: (it["from"], TYPES.index(it["type"])))
+    data["items"].sort(key=lambda it: (it.get("from", 10**6), it.get("at", 0), TYPES.index(it["type"])))
     write_json(proj.path("highlights.json"), data)
 
 
@@ -103,11 +106,21 @@ def clean_items(items: list, n_words: int) -> list[dict]:
     for it in items:
         if not isinstance(it, dict) or it.get("type") not in TYPES:  # der Hook steht nicht in der Liste
             continue
-        a, b = int(it.get("from", -1)), int(it.get("to", -1))
-        a, b = min(a, b), max(a, b)
-        if a < 0 or b >= n_words:
-            continue
-        c = {"type": it["type"], "from": a, "to": b}
+        if it.get("at") is not None:  # Stelle nach Zeit statt nach Wörtern
+            try:
+                a, b = float(it["at"]), float(it.get("until", it["at"]))
+            except (TypeError, ValueError):
+                continue
+            a, b = max(0.0, min(a, b)), max(a, b)
+            if it["type"] == "keyword" or not a < b < 1e5:
+                continue
+            c = {"type": it["type"], "at": round(a, 2), "until": round(b, 2)}
+        else:
+            a, b = int(it.get("from", -1)), int(it.get("to", -1))
+            a, b = min(a, b), max(a, b)
+            if a < 0 or b >= n_words:
+                continue
+            c = {"type": it["type"], "from": a, "to": b}
         if it.get("id"):
             c["id"] = re.sub(r"[^a-z0-9]", "", str(it["id"]))[:12] or None
         if it["type"] == "bullet":
@@ -192,15 +205,26 @@ def hook_end(hook: dict, out_words: list[dict], duration: float, lo: float = HOO
     return round(max(0.8, min(end, duration - 0.2)), 3)
 
 
-def describe(items: list[dict], words: list[dict], out_words: list[dict]) -> list[dict]:
+def _spot(it: dict, pos: dict, segments: list[dict] | None) -> tuple[float | None, float | None, list[int]]:
+    """Anfang, Ende (im geschnittenen Video) und Wort-Indizes eines Eintrags; (None, None, []) = herausgeschnitten."""
+    if "at" in it:
+        parts = [(s["out_start"] + max(it["at"], s["src_start"]) - s["src_start"],
+                  s["out_start"] + min(it["until"], s["src_end"]) - s["src_start"])
+                 for s in segments or [] if min(it["until"], s["src_end"]) - max(it["at"], s["src_start"]) > 0.03]
+        return (round(parts[0][0], 3), round(parts[-1][1], 3), []) if parts else (None, None, [])
+    kept = [pos[k] for k in range(it["from"], it["to"] + 1) if k in pos]
+    return (kept[0]["start"], kept[-1]["end"], [w["i"] for w in kept]) if kept else (None, None, [])
+
+
+def describe(items: list[dict], words: list[dict], out_words: list[dict], segments: list[dict] | None = None) -> list[dict]:
     """Für die Board-Liste: gesprochener Wortlaut und Zeitpunkt im Schnitt (None = komplett herausgeschnitten)."""
     pos = {w["i"]: w for w in out_words}
     res = []
     for it in items:
-        kept = [pos[k] for k in range(it["from"], it["to"] + 1) if k in pos]
-        span = " ".join(w["text"] for w in words[it["from"]:it["to"] + 1])
-        res.append({**it, "spoken": span, "t": kept[0]["start"] if kept else None,
-                    "t_end": kept[-1]["end"] if kept else None})
+        t, t_end, _ = _spot(it, pos, segments)
+        span = (f"Stelle ohne Text, {it['at']:.1f}–{it['until']:.1f} s im Original".replace(".", ",") if "at" in it
+                else " ".join(w["text"] for w in words[it["from"]:it["to"] + 1]))
+        res.append({**it, "spoken": span, "t": t, "t_end": t_end})
     return res
 
 
@@ -384,12 +408,12 @@ def auto_suggest(proj: Project, save_file: bool = True) -> dict:
 
 
 def warnings(items: list[dict], words: list[dict], out_words: list[dict], hook: dict | None = None,
-             duration: float | None = None) -> list[str]:
+             duration: float | None = None, segments: list[dict] | None = None) -> list[str]:
     """Hinweise zu einer Liste von Hervorhebungen (für Claude im Skill und die Kommandozeile)."""
     from . import media
 
     out = []
-    tl = {it["id"]: it for it in describe(items, words, out_words)}
+    tl = {it["id"]: it for it in describe(items, words, out_words, segments)}
     if hook:
         if len(hook.get("title", "").replace("*", "")) > 55:
             out.append(f"Hook: Titel {len(hook['title'])} Zeichen – kurze Titel (bis ~40) wirken stärker und bleiben groß")
@@ -445,15 +469,14 @@ def warnings(items: list[dict], words: list[dict], out_words: list[dict], hook: 
     return out
 
 
-def to_timeline(items: list[dict], out_words: list[dict]) -> list[dict]:
-    """Wort-Indizes -> Zeiten im geschnittenen Video. Herausgeschnittene Wörter werden übersprungen."""
+def to_timeline(items: list[dict], out_words: list[dict], segments: list[dict] | None = None) -> list[dict]:
+    """Wort-Indizes bzw. Rohvideo-Zeiten -> Zeiten im geschnittenen Video. Herausgeschnittenes wird übersprungen."""
     pos = {w["i"]: w for w in out_words}
     res = []
     for it in items:
-        kept = [pos[k] for k in range(it["from"], it["to"] + 1) if k in pos]
-        if not kept:
-            continue
-        res.append({**it, "start": kept[0]["start"], "end": kept[-1]["end"], "words": [w["i"] for w in kept]})
+        start, end, idx = _spot(it, pos, segments)
+        if start is not None:
+            res.append({**it, "start": start, "end": end, "words": idx})
     return res
 
 
@@ -476,7 +499,8 @@ def fill_broll(proj: Project, progress=None) -> list[tuple[dict, dict | None]]:
             m = re.fullmatch(r"pixabay-(\d+)", it["media"])
             clip = media.pixabay_add(int(m.group(1)), it.get("query", "")) if m else None
         else:
-            need = max(2.0, words[it["to"]]["end"] - words[it["from"]]["start"] + 0.5)
+            span = it["until"] - it["at"] if "at" in it else words[it["to"]]["end"] - words[it["from"]]["start"]
+            need = max(2.0, span + 0.5)
             clip = media.pick_broll(it["query"], it.get("lang", "de"), need, used)
         if clip:
             it["media"] = clip["id"]

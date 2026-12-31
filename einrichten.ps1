@@ -150,8 +150,9 @@ else { Ok "Freistellungsmodell bereit" }
 
 # ------------------------------------------------------------------ 5. Claude-Code-Skill
 Schritt "Claude-Code-Skill 'video-schnitt'"
-if ($OhneSkill) { Hinweis "übersprungen (-OhneSkill)" } else {
 $SkillSrc = Join-Path $Root "_einrichtung\skill\video-schnitt"
+if ($OhneSkill) { Hinweis "übersprungen (-OhneSkill)" }
+elseif (-not (Test-Path $SkillSrc)) { Ok "liegt schon in diesem Ordner" } else {
 $SkillDst = Join-Path $HOME ".claude\skills\video-schnitt"
 if (Test-Path $SkillDst) {
     $bak = "$SkillDst.sicherung-$(Get-Date -Format yyyyMMdd-HHmmss)"
@@ -190,5 +191,7 @@ Ok "Pipeline startet"
 
 Write-Host ""
 Write-Host "Fertig! Content Studio starten: Doppelklick auf 'Content Studio starten.cmd'" -ForegroundColor Green
-Write-Host "Oder in Claude Code: 'Schneide mir das Video in raw footage' – der Skill video-schnitt übernimmt." -ForegroundColor Green
-Write-Host "(Ist Claude Code gerade offen, einmal neu starten, damit es den Skill sieht.)"
+if (Test-Path $SkillSrc) {
+    Write-Host "Oder in Claude Code: 'Schneide mir das Video in raw footage' – der Skill video-schnitt übernimmt." -ForegroundColor Green
+    Write-Host "(Ist Claude Code gerade offen, einmal neu starten, damit es den Skill sieht.)"
+}

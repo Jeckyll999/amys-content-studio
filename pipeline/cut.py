@@ -32,12 +32,101 @@ def is_removed(w: dict, drop_idx: set[int], keep_idx: set[int]) -> bool:
     return w["filler"] or w["i"] in drop_idx
 
 
+# Schnitt nach Zeit (Bilderstreifen im Board), unabhängig vom Text. In review.json, Sekunden im Rohvideo:
+#   "cuts":  [[a, b], …]  von Hand herausgeschnitten
+#   "holds": [[a, b], …]  bleibt drin, auch wenn dort niemand spricht (oder ein Füllwort fällt)
+# Beide Listen überschneiden sich nie; gesprochene Wörter folgen dem Bereich, in dem ihre Mitte liegt.
+
+def ranges_add(ranges: list, a: float, b: float) -> list:
+    out = []
+    for x, y in sorted([*(list(r) for r in ranges), [a, b]]):
+        if out and x <= out[-1][1] + 1e-6:
+            out[-1][1] = max(out[-1][1], y)
+        else:
+            out.append([x, y])
+    return [[round(x, 3), round(y, 3)] for x, y in out if y - x > 1e-3]
+
+
+def ranges_sub(ranges: list, a: float, b: float) -> list:
+    out = []
+    for x, y in ranges:
+        out += [[x, min(y, a)], [max(x, b), y]] if x < b and y > a else [[x, y]]
+    return [[round(x, 3), round(y, 3)] for x, y in out if y - x > 1e-3]
+
+
+def _inside(ranges: list, t: float) -> bool:
+    return any(a <= t < b for a, b in ranges)
+
+
+def time_cut(review: dict, a: float, b: float, remove: bool) -> None:
+    """Bereich herausschneiden (remove) bzw. zurückholen; ändert `review`."""
+    add, sub = ("cuts", "holds") if remove else ("holds", "cuts")
+    review[add] = ranges_add(review.get(add, []), a, b)
+    review[sub] = ranges_sub(review.get(sub, []), a, b)
+
+
+def removed_words(words: list[dict], review: dict) -> set[int]:
+    """Indizes aller Wörter, die herausfallen: Text-Markierungen und Schnitte nach Zeit zusammen."""
+    drop = {k for d in review.get("drop", []) for k in range(d["from"], d["to"] + 1)}
+    keep, cuts, holds = set(review.get("keep", [])), review.get("cuts", []), review.get("holds", [])
+    out = set()
+    for w in words:
+        mid = (w["start"] + w["end"]) / 2
+        if _inside(cuts, mid) or (not _inside(holds, mid) and is_removed(w, drop, keep)):
+            out.add(w["i"])
+    return out
+
+
+def plan(words: list[dict], duration: float, fps: float, review: dict, cfg: dict) -> tuple[list, list]:
+    """Schnittplan aus Text und Zeit-Schnitten. Ohne gesprochenen Text bleibt erst einmal alles drin."""
+    gone = removed_words(words, review)
+    kept = [w for w in words if w["i"] not in gone]
+    cuts, holds = review.get("cuts", []), review.get("holds", [])
+    # Pausen nur nach dem Text kürzen; was von Hand markiert ist, fällt danach genau in den markierten Grenzen heraus
+    text_gone = removed_words(words, {**review, "cuts": []})
+    if len(text_gone) < len(words):
+        segs, _ = plan_cuts(words, duration, fps, text_gone, cfg, {w["i"] for w in words} - text_gone)
+    else:
+        segs = [] if words else [{"start": 0.0, "end": round(duration, 4), "words": []}]
+    if cuts or holds:
+        snap = lambda t: round(min(max(round(t * fps) / fps, 0.0), duration), 4)  # noqa: E731
+        rng = [[s["start"], s["end"]] for s in segs]
+        for a, b in holds:
+            rng = ranges_add(rng, snap(a), duration if b >= duration - 0.02 else snap(b))
+        for a, b in cuts:
+            rng = ranges_sub(rng, snap(a), duration if b >= duration - 0.02 else snap(b))
+        segs = [{"start": round(a, 4), "end": round(b, 4), "words": []} for a, b in rng if b - a >= 2.5 / fps]
+        for w in kept:
+            mid = (w["start"] + w["end"]) / 2
+            seg = next((s for s in segs if s["start"] <= mid < s["end"]), None)
+            if seg:
+                seg["words"].append(w["i"])
+    if not segs:
+        raise ValueError("Nach dem Schnitt bleibt nichts übrig.")
+    removed, t = [], 0.0
+    for s in [*segs, {"start": duration, "end": duration}]:
+        if s["start"] - t > 0.01:
+            removed.append({"start": round(t, 3), "end": round(s["start"], 3)})
+        t = s["end"]
+    for r in removed:
+        r["reason"] = ("Herausgeschnitten" if any(a < r["end"] - 0.02 and b > r["start"] + 0.02 for a, b in cuts)
+                       else _reason(r, words, review.get("drop", [])))
+    return segs, removed
+
+
+def plan_project(proj: Project, max_gap: float | None = None) -> tuple[list, list]:
+    """Schnittplan zum aktuellen Stand von review.json, ohne etwas zu rechnen (Anzeige im Bilderstreifen)."""
+    edit, tr = read_json(proj.edit, {}) or {}, read_json(proj.transcript)
+    cfg = {**CUT_DEFAULTS, **edit.get("cut_settings", {}), **({"max_gap": max_gap} if max_gap else {})}
+    return plan(tr["words"], tr["duration"], read_json(proj.source)["fps"], read_json(proj.review, {"drop": []}), cfg)
+
+
 def plan_cuts(words: list[dict], duration: float, fps: float, drop_idx: set[int], cfg: dict,
               keep_idx: set[int] = frozenset()) -> tuple[list, list]:
     """Liefert behaltene Abschnitte [(start, end, [wortindizes])] in Rohvideo-Zeit und entfernte Bereiche."""
     keep_words = [w for w in words if not is_removed(w, drop_idx, keep_idx)]
     if not keep_words:
-        raise SystemExit("Nach dem Schnitt bleibt kein Wort übrig.")
+        raise ValueError("Nach dem Schnitt bleibt kein Wort übrig.")
     by_i = {w["i"]: w for w in words}
 
     segs = []
@@ -176,9 +265,11 @@ def plan_crops(segs: list[dict], src: dict, faces: list) -> None:
 
 def render_base(proj: Project, src: dict, segs: list[dict], fade: float) -> None:
     n = len(segs)
+    # ohne Tonspur: Stille, damit Musik, Effekte und Export wie gewohnt funktionieren
+    sound = "[0:a]" if src.get("has_audio", True) else f"anullsrc=r=48000:cl=stereo,atrim=0:{segs[-1]['end'] + 1},"
     parts = [
         f"[0:v]split={n}" + "".join(f"[v{i}]" for i in range(n)),
-        f"[0:a]asplit={n}" + "".join(f"[a{i}]" for i in range(n)),
+        f"{sound}asplit={n}" + "".join(f"[a{i}]" for i in range(n)),
     ]
     for i, s in enumerate(segs):
         c = s["crop"]
@@ -219,12 +310,10 @@ def cut(proj: Project, cfg: dict | None = None) -> dict:
     tr = read_json(proj.transcript)
     review = read_json(proj.review, {"drop": []})
     words = tr["words"]
-    drop_idx = {k for d in review["drop"] for k in range(d["from"], d["to"] + 1)}
-    keep_idx = set(review.get("keep", []))
-
-    segs, removed = plan_cuts(words, tr["duration"], src["fps"], drop_idx, cfg, keep_idx)
-    for r in removed:
-        r["reason"] = _reason(r, words, review["drop"])
+    try:
+        segs, removed = plan(words, tr["duration"], src["fps"], review, cfg)
+    except ValueError as e:
+        raise SystemExit(str(e)) from e
 
     cache = proj.path("faces.json")  # Gesichtserkennung nur einmal pro Rohvideo
     cached = read_json(cache)
@@ -255,7 +344,7 @@ def cut(proj: Project, cfg: dict | None = None) -> dict:
         "duration": round(t, 3),
         "segments": [{"src_start": s["start"], "src_end": s["end"], "out_start": s["out_start"],
                       "out_end": s["out_end"], "crop": s["crop"], "face": s["face"],
-                      "words": [s["words"][0], s["words"][-1]]}
+                      "words": [s["words"][0], s["words"][-1]] if s["words"] else []}
                      for s in segs],
         "removed": removed,
         "words": out_words,

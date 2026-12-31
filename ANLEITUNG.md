@@ -35,6 +35,8 @@ Alles läuft lokal auf deinem PC und ist kostenlos.
   Gern mit Wünschen („girly, rosa-beige“, „wie dieses Reel: <Link>“, „ohne Rückfragen“).
 - Content Studio öffnen: Doppelklick auf **`Content Studio starten.cmd`** (Mac: **`Content Studio starten.command`**; öffnet http://127.0.0.1:8765), oder
   Claude bitten, die Vorschau zu öffnen.
+- Schneiden im Reiter „Schnitt“: Wörter anklicken oder unten im Bilderstreifen eine Stelle markieren und „Entfernen“
+  drücken. Kanten ziehen kürzt, Klick auf Grau holt zurück. So lassen sich auch Videos ohne gesprochenen Text schneiden.
 - Eigene Videos und Bilder als B-Roll: im Reiter „Hervorhebungen“ beim Wählen eines Clips „Eigenes Video oder Bild
   hochladen“. Videos werden auf 60 s gekürzt, Bilder werden zu einem 8-s-Clip mit sanftem Zoom.
 - Fertige Videos landen in `export`.

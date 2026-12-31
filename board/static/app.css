@@ -134,6 +134,33 @@ select, input[type="text"] { background: var(--panel-2); border: 1px solid var(-
 .w.current { background: rgba(250, 218, 217, .9); }
 .pause { display: inline-block; font-size: 11px; color: var(--muted); background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 0 6px; margin: 0 3px; line-height: 18px; vertical-align: middle; }
 
+.pause { cursor: pointer; }
+.pause:hover { border-color: var(--accent-strong); color: var(--text); }
+
+/* Bilderstreifen (Schnitt nach Zeit) */
+.streifen { display: none; grid-column: 1 / -1; min-width: 0; border-top: 1px solid var(--line); padding: 10px 18px 12px; background: var(--bg); }
+.layout:has(#tab-schnitt.active) { grid-template-rows: minmax(0, 1fr) auto; }
+.layout:has(#tab-schnitt.active) .streifen { display: block; }
+.layout:has(#tab-schnitt.active) .phone { height: clamp(260px, calc(100vh - 460px), 640px); }
+.st-leiste { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.st-leiste .btn:disabled { opacity: .4; cursor: default; }
+.st-text { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.st-text b { color: var(--accent-strong); }
+#stAuswahl { flex: 1 1 260px; }
+.st-zoom { display: inline-flex; gap: 4px; }
+.st-zoom .btn { min-width: 36px; padding: 7px 10px; }
+.st-rolle { overflow-x: auto; overflow-y: hidden; }
+#stBreit { min-width: 100%; height: 130px; }
+#stBild { display: block; position: sticky; left: 0; height: 130px; touch-action: none; }
+#stBild:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: -2px; }
+.st-blase { position: fixed; z-index: 9; min-width: 101px; padding: 4px; text-align: center; font-size: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 10px 30px rgba(60,40,40,.2); pointer-events: none; font-variant-numeric: tabular-nums; }
+.st-blase img { display: block; height: 180px; min-width: 60px; margin: 0 auto 4px; border-radius: 5px; background: #e9e4df; }
+@media (max-width: 900px) {
+  .layout:has(#tab-schnitt.active) { grid-template-rows: none; }
+  .layout:has(#tab-schnitt.active) .streifen { order: 1; }
+  .layout:has(#tab-schnitt.active) .panel { order: 2; }
+}
+
 /* Dialog */
 dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 14px; padding: 0; width: min(620px, 92vw); }
 dialog::backdrop { background: rgba(60, 45, 45, .35); }
@@ -367,3 +394,7 @@ dialog.wide { width: min(1040px, 94vw); }
 /* Eigenes Video/Bild im B-Roll-Dialog */
 .br-own { margin: 4px 0 10px; }
 .br-own summary { cursor: pointer; font-size: 13px; }
+
+/* Wechsel zur einfachen Ansicht */
+.modus-link { color: var(--muted); font-size: 13px; }
+[data-modus="einfach"] .modus-link { display: none; }

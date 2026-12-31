@@ -49,6 +49,7 @@ else echo "   !!  Freistellungsmodell konnte nicht geladen werden – Einrichtun
 
 schritt "Claude-Code-Skill video-schnitt"
 DST="$HOME/.claude/skills/video-schnitt"
+if [ ! -d _einrichtung/skill/video-schnitt ]; then ok "liegt schon in diesem Ordner"; else
 if [ -d "$DST" ]; then mv "$DST" "$DST.sicherung-$(date +%Y%m%d-%H%M%S)"; fi
 mkdir -p "$DST"
 cp -R _einrichtung/skill/video-schnitt/. "$DST/"
@@ -70,6 +71,7 @@ p.write_text(t, encoding="utf-8")
 PY
 done
 ok "Skill installiert: $DST"
+fi
 
 schritt "Vorschau in der Claude-App"
 mkdir -p .claude

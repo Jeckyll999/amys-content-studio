@@ -31,10 +31,11 @@ def ingest(video: Path, name: str) -> Project:
     proj = Project(name)
     proj.dir.mkdir(parents=True, exist_ok=True)
     info = ffprobe(video)
-    if not info.get("has_audio"):
-        raise SystemExit(f"{video.name} hat keine Tonspur.")
     write_json(proj.source, {"path": str(video), **info})
-    ffmpeg("-i", video, "-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", proj.audio)
+    if info.get("has_audio"):
+        ffmpeg("-i", video, "-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", proj.audio)
+    else:  # Video ohne Tonspur: Stille in voller Länge, geschnitten wird im Bilderstreifen
+        ffmpeg("-f", "lavfi", "-i", "anullsrc=r=16000:cl=mono", "-t", f"{info['duration']:.3f}", "-c:a", "pcm_s16le", proj.audio)
     print(f"  Rohvideo: {info['width']}x{info['height']} @ {info['fps']:.2f} fps, {info['duration']:.1f} s")
     return proj
 
@@ -184,13 +185,16 @@ def listen(proj: Project, t0: float, t1: float) -> list[dict]:
 
 
 def transcribe(proj: Project, model_name: str = PARAKEET) -> dict:
-    model = _load_model(model_name)
-    import onnx_asr
-
-    vad = onnx_asr.load_vad("silero")
-    segments = list(model.with_vad(vad, min_silence_duration_ms=300, speech_pad_ms=60)
-                    .with_timestamps().recognize(str(proj.audio)))
     audio, sr = load_wav(proj.audio)
+    if len(audio) and float(np.abs(audio).max()) > 1e-3:
+        model = _load_model(model_name)
+        import onnx_asr
+
+        vad = onnx_asr.load_vad("silero")
+        segments = list(model.with_vad(vad, min_silence_duration_ms=300, speech_pad_ms=60)
+                        .with_timestamps().recognize(str(proj.audio)))
+    else:
+        segments = []  # keine Tonspur oder nur Stille
     duration = len(audio) / sr
     db = energy_db(audio, sr)
     thr = speech_threshold(db)
@@ -259,5 +263,10 @@ def auto_review(proj: Project) -> dict:
         else:
             i += 1
     review = {"drop": drops, "source": "auto"}
+    # kaum Sprache (stummes Video, Musik, ein paar Zurufe): nichts als „Pause“ wegwerfen, alles bleibt erst einmal drin
+    total = read_json(proj.transcript)["duration"]
+    if words and sum(w["end"] - w["start"] for w in words) < 0.12 * total:
+        review["holds"] = [[0.0, round(total, 3)]]
+        print("  Kaum gesprochener Text – das Video bleibt ganz, geschnitten wird nach Zeit")
     write_json(proj.review, review)
     return review

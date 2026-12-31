@@ -1,0 +1,71 @@
+/* Einfacher Modus: fünf Schritte statt neun Reiter. Lädt nur, wenn die Seite mit data-modus="einfach" kommt. */
+[data-modus="einfach"] #tabs,
+[data-modus="einfach"] .project-pick,
+[data-modus="einfach"] #newProjectBtn,
+[data-modus="einfach"] .stage .check,
+[data-modus="einfach"] #qualitySelect,
+[data-modus="einfach"] #tab-stil > .hint,
+[data-modus="einfach"] .card h3 small,
+[data-modus="einfach"] .cut-head .slider-row,
+[data-modus="einfach"] .cut-head .hint,
+[data-modus="einfach"] #hookForm .hint,
+[data-modus="einfach"] #hookForm label,
+[data-modus="einfach"] #hookPlay,
+[data-modus="einfach"] #emptyNewBtn,
+[data-modus="einfach"] .render-box,
+[data-modus="einfach"] #jobBox:not(.error),
+[data-modus="einfach"] #stDauer,
+[data-modus="einfach"] .ohne-text .legend,
+[data-modus="einfach"] .ohne-text .e-claude,
+[data-modus="einfach"] #ohneText,
+[data-modus="einfach"] .hook-head b,
+[data-modus="einfach"] #hookInfo { display: none !important; }
+[data-modus="einfach"] body { font-size: 16px; }
+[data-modus="einfach"] .topbar { flex-wrap: wrap; }
+
+.schritte { display: flex; gap: 6px; padding: 14px 18px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.schritte button { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); background: none; border-radius: 999px; padding: 6px 16px 6px 7px; cursor: pointer; color: var(--muted); }
+.schritte button b { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: #efebe6; color: var(--text); font-size: 14px; }
+.schritte button.active { color: var(--text); border-color: var(--accent-strong); font-weight: 600; }
+.schritte button.active b { background: var(--accent); }
+.schritte button:disabled { opacity: .45; cursor: default; }
+.schritte button:focus-visible, .e-drop:focus-visible, .e-proj:focus-visible { outline: 3px solid var(--accent-strong); outline-offset: 2px; }
+
+.e-kopf { margin-bottom: 18px; max-width: 760px; }
+.e-kopf h2 { margin: 0 0 6px; font-size: 24px; font-weight: 600; }
+.e-kopf p { margin: 0; color: var(--muted); line-height: 1.5; }
+.e-fuss { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 18px; border-top: 1px solid var(--line); }
+.e-fuss .btn { padding: 11px 24px; font-size: 16px; }
+.e-voll { color: var(--muted); font-size: 13px; }
+
+.e-drop { display: grid; place-items: center; align-content: center; gap: 6px; width: 100%; max-width: 760px; min-height: 190px; padding: 24px; text-align: center; border: 2px dashed #d8c4c2; border-radius: 14px; background: #fff; cursor: pointer; }
+.e-drop:hover, .e-drop.ueber { border-color: var(--accent-strong); background: #fff6f5; }
+.e-drop strong { font-size: 19px; }
+.e-drop span { color: var(--muted); }
+.e-arbeit { max-width: 760px; padding: 18px; border: 1px solid var(--line); border-radius: 14px; background: #fff; margin-bottom: 16px; }
+.e-arbeit .bar { height: 10px; margin: 10px 0; }
+.e-sec { margin: 28px 0 10px; font-size: 17px; font-weight: 600; }
+.e-liste { display: grid; gap: 8px; max-width: 760px; }
+.e-proj { display: flex; justify-content: space-between; gap: 12px; width: 100%; text-align: left; padding: 12px 16px; border: 1px solid var(--line); border-radius: 10px; background: #fff; cursor: pointer; }
+.e-proj:hover, .e-proj.aktiv { border-color: var(--accent-strong); }
+.e-proj small, .e-zeile small { color: var(--muted); }
+.e-zeile { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.e-zeile.aktiv { border-color: var(--accent-strong); }
+.e-zeile label { display: flex; align-items: center; gap: 10px; cursor: pointer; min-width: 0; }
+.e-zeile .text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.e-zeile input[type="radio"] { accent-color: var(--accent-strong); width: 18px; height: 18px; }
+.e-claude { max-width: 760px; margin-top: 22px; padding: 12px 16px; border-radius: 10px; background: #fff6f5; line-height: 1.5; }
+.e-claude b { font-weight: 600; }
+.e-fertig .btn.primary { padding: 14px 30px; font-size: 18px; }
+.e-fertig video { display: block; max-height: 420px; border-radius: 12px; margin: 16px 0; background: #000; }
+.e-fertig .reihe { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+.e-fertig a.btn { text-decoration: none; }
+[data-modus="einfach"] #hookForm { max-width: 760px; }
+[data-modus="einfach"] #hookForm input { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+[data-modus="einfach"] .card { display: flex; flex-direction: column; justify-content: flex-start; }
+.e-streifen { max-width: 760px; margin-top: 22px; line-height: 1.6; }
+.e-streifen b { font-weight: 600; }
+.e-streifen ul { margin: 6px 0 0; padding-left: 20px; color: var(--muted); }
+.ohne-text .e-streifen { margin-top: 0; }
+[data-modus="einfach"] .st-leiste .btn { padding: 10px 18px; }
+.e-klein { margin: 8px 0 0; color: var(--muted); font-size: 14px; }
